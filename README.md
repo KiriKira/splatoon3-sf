@@ -26,6 +26,7 @@
 素材来源：
 
 - 武器 / 地图图片：来自 [leanny/splat3](https://leanny.github.io/splat3/)（已下载到 `assets/weapons/`、`assets/maps/`，页面不依赖外链）。
+- 模式图标：用户提供的四模式图标，已去底做成透明 PNG，放在 `assets/modes/`。
 - 随机任务：来自 [小决定「喷喷随机任务3.0」](https://xiaojueding.cn/zh-CN/decisions/01a15408-17ae-7636-96f7-2ae0beec8099)。
 
 ## 文件

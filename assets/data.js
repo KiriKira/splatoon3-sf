@@ -1,10 +1,10 @@
-﻿// 斯普拉遁3 随武+随机任务 数据
+// 斯普拉遁3 随武+随机任务 数据
 // 图片来源：leanny.github.io（Leanny/splat3）；任务来源：小决定「喷喷随机任务3.0」
 window.SPL_MODE = [
-  { name: "区域" },
-  { name: "塔楼" },
-  { name: "鱼虎" },
-  { name: "蛤蜊" }
+  { name: "区域", icon: "assets/modes/zones.png" },
+  { name: "塔楼", icon: "assets/modes/tower.png" },
+  { name: "鱼虎", icon: "assets/modes/rainmaker.png" },
+  { name: "蛤蜊", icon: "assets/modes/clams.png" }
 ];
 window.SPL_MAP = [
   { id: "Vss_AutoWalk", name: "龙宫转运站", img: "assets/maps/Vss_AutoWalk.png" },

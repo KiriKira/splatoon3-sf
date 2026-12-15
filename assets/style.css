@@ -104,7 +104,15 @@ body {
   display: block;
 }
 
-#modeImg { display: none; }
+#modeIcon {
+  display: block;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.55));
+  -webkit-user-drag: none;
+  user-select: none;
+}
 
 .badge {
   position: absolute;
@@ -119,23 +127,14 @@ body {
   letter-spacing: 0.4px;
 }
 
-/* 模式格：大字排版（不依赖横幅图） */
+/* 模式格：透明底图标 + 模式主题色块 */
 #modeSlot .slot-media {
   background:
     linear-gradient(135deg, rgba(255, 79, 139, 0.28), rgba(139, 92, 246, 0.24) 55%, rgba(216, 244, 58, 0.22)),
     #171b24;
 }
 
-#modeSlot .slot-media::before {
-  content: "⚔";
-  font-size: clamp(22px, 7.5vw, 38px);
-  line-height: 1;
-  color: rgba(255, 255, 255, 0.85);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-  margin-bottom: 2px;
-}
-
-/* 四大模式各自的主题色块 + 大字 */
+/* 四大模式各自的主题色块 */
 #modeSlot[data-mode="区域"] .slot-media {
   background: linear-gradient(135deg, rgba(255, 79, 139, 0.34), rgba(155, 70, 255, 0.26)), #171b24;
 }

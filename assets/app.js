@@ -14,6 +14,7 @@
   const mapName = document.getElementById("mapName");
   const mapImg = document.getElementById("mapImg");
   const modeSlot = document.getElementById("modeSlot");
+  const modeIcon = document.getElementById("modeIcon");
   const rerollBtn = document.getElementById("reroll");
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -90,6 +91,8 @@
     const mp = pick(MAPS);
     modeName.textContent = ms.name;
     modeSlot.dataset.mode = ms.name;
+    if (modeIcon && ms.icon) modeIcon.src = ms.icon;
+    if (modeIcon) modeIcon.alt = ms.name + "图标";
     mapName.textContent = mp.name;
     mapImg.src = mp.img;
     mapImg.alt = mp.name;
