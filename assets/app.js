@@ -19,6 +19,18 @@
 
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
+  // 这类任务抽到后要"当场再抽两条"：任务文本以冒号结尾
+  const EXTRA_TASK_PREFIX = "恭喜你踩到狗屎了：";
+  const isExtraTask = (t) => t.indexOf(EXTRA_TASK_PREFIX) === 0;
+
+  // 把任务渲染成最终文本：若是"额外任务"，当场再抽两条（排除自身）拼在冒号后面
+  function taskText(t, exclude) {
+    if (!isExtraTask(t)) return t;
+    const pool = TASKS.filter((x) => !isExtraTask(x) && x !== t && (!exclude || !exclude.includes(x)));
+    const two = pickUnique(pool, 2);
+    return t + two.join("；");
+  }
+
   // 从池中随机取 n 个不重复元素；池不足时尽量不重复
   function pickUnique(pool, n) {
     if (n >= pool.length) return pool.slice();
@@ -109,8 +121,10 @@
       img.alt = w.name;
       cell.querySelector(".weapon-name").textContent = w.name;
       const t = cell.querySelector(".weapon-task");
-      t.textContent = "🎯 " + rolled.tasks[i];
-      t.title = rolled.tasks[i];
+      const txt = taskText(rolled.tasks[i], rolled.tasks);
+      t.textContent = "🎯 " + txt;
+      t.title = txt;
+      t.classList.toggle("extra", isExtraTask(rolled.tasks[i]));
     }
   }
 
@@ -130,8 +144,10 @@
     img.alt = w.name;
     cell.querySelector(".weapon-name").textContent = w.name;
     const tn = cell.querySelector(".weapon-task");
-    tn.textContent = "🎯 " + t;
-    tn.title = t;
+    const ttxt = taskText(t, prev ? prev.tasks : null);
+    tn.textContent = "🎯 " + ttxt;
+    tn.title = ttxt;
+    tn.classList.toggle("extra", isExtraTask(t));
     if (prev) {
       prev.wpns[i] = w;
       prev.tasks[i] = t;

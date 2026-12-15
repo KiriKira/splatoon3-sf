@@ -228,6 +228,13 @@ body {
   padding-top: 2px;
 }
 
+/* 额外任务（“恭喜你踩到狗屎了：”+ 两条）文本更长，允许更多行并略缩字号 */
+.weapon-task.extra {
+  -webkit-line-clamp: 6;
+  font-size: clamp(7.5px, 2.05vw, 9.5px);
+  line-height: 1.2;
+}
+
 /* ---------- 重随按钮：嵌入标题右侧，不遮挡卡片 ---------- */
 .reroll {
   position: fixed;
