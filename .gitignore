@@ -1,0 +1,7 @@
+# 开发验证用的脚本与截图（不需要部署）
+tools/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
