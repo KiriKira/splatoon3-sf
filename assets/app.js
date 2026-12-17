@@ -8,6 +8,7 @@
   const TASKS = window.SPL_TASK || [];
 
   const WPN_IMG_BASE = "assets/weapons/";
+  const WPN_IMG_EXT = ".webp";
 
   const grid = document.getElementById("grid");
   const modeName = document.getElementById("modeName");
@@ -117,7 +118,7 @@
       const cell = cells[i];
       const w = rolled.wpns[i];
       const img = cell.querySelector(".weapon-media img");
-      img.src = WPN_IMG_BASE + w.id + ".png";
+      img.src = WPN_IMG_BASE + w.id + WPN_IMG_EXT;
       img.alt = w.name;
       cell.querySelector(".weapon-name").textContent = w.name;
       const t = cell.querySelector(".weapon-task");
@@ -140,7 +141,7 @@
     const w = pick(WEAPONS);
     const t = pick(TASKS);
     const img = cell.querySelector(".weapon-media img");
-    img.src = WPN_IMG_BASE + w.id + ".png";
+    img.src = WPN_IMG_BASE + w.id + WPN_IMG_EXT;
     img.alt = w.name;
     cell.querySelector(".weapon-name").textContent = w.name;
     const tn = cell.querySelector(".weapon-task");
