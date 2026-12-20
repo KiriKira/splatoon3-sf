@@ -46,7 +46,7 @@ Cloudflare Workers + Durable Objects（每个房间一个 DO，WebSocket Hiberna
 
 ```
 src/shared/   数据、随机生成规则、类型（前后端共用）
-src/worker/   Worker 入口与 Room Durable Object
+src/worker/   Worker 入口、Room（房间）与 Stats（统计）Durable Object
 src/client/   前端（Svelte 组件、连接层、样式、字体）
 public/img/   武器 / 地图 / 模式 / 副武器与大招图片
 scripts/      数据与字体的再生成脚本（开发用）
@@ -72,7 +72,10 @@ GitHub Pages 只能放静态页，房间功能需要后端，所以改用 Cloudf
   `CLOUDFLARE_ACCOUNT_ID`，之后每次推送到 `main` 由 `.github/workflows/deploy.yml` 自动发布。
 - 部署后可以在仓库 Settings → Pages 里关掉旧的 GitHub Pages。
 
-房间两天无人使用会自动清理。
+房间创建满一周后自动删除。
+
+后台只记三个累计数字：用过的人数（按设备随机令牌的哈希去重，不存昵称）、开过的房间数、打过的局数（只算「下一局」，重随不算）。
+数据在全局 Durable Object `Stats` 里，`GET /api/stats` 可查；人数超过 100 后首页会显示。
 
 ## 素材
 

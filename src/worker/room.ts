@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import { hashToken, statsStub } from "./stats";
 import { MAP_BY_ID, MAPS, MODE_IDS, type ModeId } from "../shared/data";
 import {
   drawUndercover, emptyHistory, emptyMapPool, generateRound, pushHistory, pushUndercovers, rollTasks, toggleMap,
@@ -41,8 +42,8 @@ interface RoomState {
 
 interface Attachment { token: string; memberId: string | null; at: number }
 
-/** Inactive rooms are wiped after this long */
-const TTL_MS = 2 * 24 * 3600 * 1000;
+/** Rooms are deleted this long after creation, whatever their activity */
+export const ROOM_LIFETIME_MS = 7 * 24 * 3600 * 1000;
 /** A member counts as online for this long after their last sign of life */
 const ONLINE_GRACE_MS = 45_000;
 /** Host can be taken over after being away this long */
@@ -206,12 +207,16 @@ export class Room extends DurableObject<Env> {
 
   async alarm() {
     if (!this.s) return;
-    const idle = Date.now() - Math.max(...this.s.members.map((m) => m.lastSeen), this.s.createdAt);
-    if (idle >= TTL_MS && this.ctx.getWebSockets().length === 0) {
-      await this.ctx.storage.deleteAll();
-      this.s = null;
-    } else {
-      await this.ctx.storage.setAlarm(Date.now() + TTL_MS);
+    const expiresAt = this.s.createdAt + ROOM_LIFETIME_MS;
+    if (Date.now() < expiresAt) {
+      await this.ctx.storage.setAlarm(expiresAt);
+      return;
+    }
+    // Expired: wipe storage and drop connections; clients then see "room not found".
+    this.s = null;
+    await this.ctx.storage.deleteAll();
+    for (const ws of this.ctx.getWebSockets()) {
+      try { ws.close(4004, "expired"); } catch {}
     }
   }
 
@@ -250,6 +255,7 @@ export class Room extends DurableObject<Env> {
       if (s.members.length >= MAX_MEMBERS) this.pruneOne() || fail(`房间已满（最多 ${MAX_MEMBERS} 人）`);
       me = { id: randomId(6), token, name, joinedAt: Date.now(), lastSeen: Date.now() };
       s.members.push(me);
+      this.track(async (st) => st.recordUser(await hashToken(token)));
       if (s.pendingHostToken === token || !s.hostId) {
         s.hostId = me.id;
         s.pendingHostToken = null;
@@ -299,6 +305,7 @@ export class Room extends DurableObject<Env> {
         if (msg.t === "reroll" && !r) fail("还没有开始对局");
         if (msg.t === "reroll" && r?.phase === "revealed") fail("本局已公布，请开始下一局");
         this.roll(msg.t === "reroll");
+        if (msg.t === "next") this.track((st) => st.recordRound());
         return;
 
       case "claim": {
@@ -508,6 +515,12 @@ export class Room extends DurableObject<Env> {
 
   private async persist() {
     await this.ctx.storage.put("s", this.s);
-    await this.ctx.storage.setAlarm(Date.now() + TTL_MS);
+    const expiresAt = this.s!.createdAt + ROOM_LIFETIME_MS;
+    if ((await this.ctx.storage.getAlarm()) !== expiresAt) await this.ctx.storage.setAlarm(expiresAt);
+  }
+
+  /** Usage counters live in a separate global object; never let them slow down or break a room. */
+  private track(fn: (stats: ReturnType<typeof statsStub>) => Promise<unknown>) {
+    this.ctx.waitUntil(fn(statsStub(this.env)).catch((e) => console.error("stats", e)));
   }
 }

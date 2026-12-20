@@ -18,10 +18,15 @@ async function player(name, opts = {}) {
     errors.push(`${name} console: ${m.text()}`);
   });
   if (opts.savedName) await ctx.addInitScript((n) => localStorage.setItem("sr.name", n), opts.savedName);
-  return { name, ctx, page };
+  const p = { name, ctx, page };
+  players.push(p);
+  return p;
 }
 const shot = async (p, file) => SHOTS && p.page.screenshot({ path: `${SHOTS}/${file}.png`, fullPage: true });
 const assert = (c, m) => { if (!c) throw new Error("ASSERT: " + m); };
+const players = [];
+const getStats = async () => (await fetch(`${BASE}/api/stats`, { cache: "no-store" })).json();
+const statsBefore = await getStats();
 
 // Host creates a room
 const host = await player("host", { dark: true });
@@ -182,6 +187,16 @@ await shot(guests[0], "11-pool");
 await host.page.click(".pool button:has-text('重置')");
 await guests[0].page.waitForFunction(() => document.querySelectorAll(".pool .tile.played, .pool .tile.banned").length === 0, null, { timeout: 8000 });
 console.log("map pool reset ok");
+
+// Usage counters: one room, every browser counted once, two "next" rounds (rerolls and the
+// rule-change re-roll don't count). Recording is fire-and-forget, so allow a moment.
+await new Promise((r) => setTimeout(r, 800));
+const statsAfter = await getStats();
+const delta = { users: statsAfter.users - statsBefore.users, rooms: statsAfter.rooms - statsBefore.rooms, rounds: statsAfter.rounds - statsBefore.rounds };
+console.log("stats delta", delta, "players", players.length);
+assert(delta.rooms === 1, "one room recorded");
+assert(delta.rounds === 2, "two rounds recorded");
+assert(delta.users === players.length, "each browser counted once");
 
 // Light theme screenshot of a guest
 await shot(guests[2], "10-guest-light");

@@ -1,4 +1,6 @@
 export { Room } from "./room";
+export { Stats } from "./stats";
+import { statsStub } from "./stats";
 
 const CODE_RE = /^[A-Z2-9]{4,6}$/;
 const CODE_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -13,7 +15,7 @@ const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 
 export default {
-  async fetch(req, env): Promise<Response> {
+  async fetch(req, env, ctx): Promise<Response> {
     const url = new URL(req.url);
     const parts = url.pathname.split("/").filter(Boolean); // ["api", "rooms", code?, action?]
 
@@ -30,9 +32,21 @@ export default {
           method: "POST",
           body: JSON.stringify({ code, token }),
         });
-        if (res.ok) return json({ code });
+        if (res.ok) {
+          ctx.waitUntil(statsStub(env).recordRoom().catch(() => {}));
+          return json({ code });
+        }
       }
       return json({ error: "busy" }, 503);
+    }
+
+    if (parts[1] === "stats" && parts.length === 2 && req.method === "GET") {
+      try {
+        const s = await statsStub(env).summary();
+        return Response.json(s, { headers: { "Cache-Control": "public, max-age=60" } });
+      } catch {
+        return json({ error: "unavailable" }, 503);
+      }
     }
 
     if (parts[1] === "rooms" && parts.length === 4) {

@@ -179,7 +179,7 @@
   <main class="center">
     <div class="card gone">
       <p class="display big">{conn.fatal === "kicked" ? "你已被移出房间" : "房间不存在"}</p>
-      <p class="hint">{conn.fatal === "kicked" ? "如有误会，找房主聊聊吧。" : `房间码 ${code} 不存在或已过期（两天无人使用会自动清理）。`}</p>
+      <p class="hint">{conn.fatal === "kicked" ? "如有误会，找房主聊聊吧。" : `房间码 ${code} 不存在或已过期（房间创建一周后会自动清理）。`}</p>
       <button class="btn btn-primary" type="button" onclick={() => { setLastRoom(null); go("/"); }}>回首页</button>
     </div>
   </main>

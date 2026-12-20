@@ -14,6 +14,34 @@
   let busy = $state(false);
   const last = getLastRoom();
 
+  /** Lifetime usage numbers; only shown once enough people have used the site. */
+  const STATS_MIN_USERS = 100;
+  const STATS_KEY = "sr.stats";
+  type Stats = { users: number; rooms: number; rounds: number };
+  const readCachedStats = (): Stats | null => {
+    try {
+      const v = JSON.parse(localStorage.getItem(STATS_KEY) ?? "null");
+      return v && typeof v.users === "number" ? v : null;
+    } catch {
+      return null;
+    }
+  };
+  let stats = $state<Stats | null>(readCachedStats());
+  const fmt = new Intl.NumberFormat("zh-CN");
+
+  $effect(() => {
+    const ctl = new AbortController();
+    fetch("/api/stats", { signal: ctl.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((v: Stats | null) => {
+        if (!v || typeof v.users !== "number") return;
+        stats = v;
+        try { localStorage.setItem(STATS_KEY, JSON.stringify(v)); } catch {}
+      })
+      .catch(() => {});
+    return () => ctl.abort();
+  });
+
   async function create(e: SubmitEvent) {
     e.preventDefault();
     const n = name.trim();
@@ -55,6 +83,13 @@
       <li>卧底玩法</li>
       <li>最多 10 人</li>
     </ul>
+    {#if stats && stats.users >= STATS_MIN_USERS}
+      <p class="stats">
+        <span><b class="display">{fmt.format(stats.users)}</b> 人用过</span>
+        <span><b class="display">{fmt.format(stats.rooms)}</b> 个房间</span>
+        <span><b class="display">{fmt.format(stats.rounds)}</b> 局对战</span>
+      </p>
+    {/if}
   </header>
 
   <form class="card panel" onsubmit={create}>
@@ -121,6 +156,9 @@
   .tag { font-size: 1.15rem; color: var(--muted); }
   .feats { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 0; margin: 4px 0 0; list-style: none; }
   .feats li { font-size: 0.78rem; font-weight: 650; color: var(--muted); padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: 999px; }
+  .stats { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 2px 0 0; font-size: 0.8rem; color: var(--muted); }
+  .stats b { font-weight: 400; font-size: 1.05rem; color: var(--text); margin-right: 2px; letter-spacing: 0.02em; }
+  @media (prefers-reduced-motion: no-preference) { .stats { animation: rise 0.4s var(--ease-out) both; } }
   .panel { display: grid; gap: 14px; padding: 18px; }
   .row { display: flex; gap: 8px; }
   .row .btn { min-height: 50px; padding: 0 1.4em; }
