@@ -88,6 +88,15 @@
   const mySeat = $derived(!!myId && slots.some((s) => s.member === myId));
   const hasUndercover = $derived(!!round && round.settings.undercover !== "none");
 
+  // ---- same round, new rules → the host changed settings and the round was re-rolled
+  let lastRoundKey: { no: number; rules: string } | null = null;
+  $effect(() => {
+    if (!round) return;
+    const rules = JSON.stringify(round.settings);
+    if (lastRoundKey && lastRoundKey.no === round.no && lastRoundKey.rules !== rules) toast("规则已修改，本局重新随机", "info");
+    lastRoundKey = { no: round.no, rules };
+  });
+
   // ---- buzz the undercover's phone when they are drawn (not on page load)
   let ucSeen: number | null = null;
   let primed = false;
@@ -304,7 +313,7 @@
       </div>
     </footer>
 
-    <SettingsSheet bind:open={settingsOpen} settings={room.settings} roundSettings={round?.settings ?? null} editable={isHost} onchange={changeSettings} />
+    <SettingsSheet bind:open={settingsOpen} settings={room.settings} editable={isHost} onchange={changeSettings} />
     <MembersSheet
       bind:open={membersOpen}
       {room}

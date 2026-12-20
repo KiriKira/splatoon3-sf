@@ -9,13 +9,11 @@
   let {
     open = $bindable(false),
     settings,
-    roundSettings,
     editable,
     onchange,
   }: {
     open: boolean;
     settings: Settings;
-    roundSettings: Settings | null;
     editable: boolean;
     onchange: (patch: Partial<Settings>) => Promise<boolean>;
   } = $props();
@@ -41,9 +39,6 @@
     if (!ok || inflight === 0) draft = { ...settings };
   }
 
-  const changed = $derived(
-    !!roundSettings && (Object.keys(draft) as (keyof Settings)[]).some((k) => draft[k] !== roundSettings[k]),
-  );
   const desc = (list: { v: string | number; desc?: string }[], v: string | number) => list.find((x) => x.v === v)?.desc;
 </script>
 
@@ -100,7 +95,6 @@
     <p class="desc">{draft.teamSize === 0 ? "按在线人数自动分队，最多 4v4，多出来的人观战。" : "固定人数，多出来的人观战。"}</p>
   </section>
 
-  {#if changed}<p class="pending">规则改动将在下一局（或重随本局）生效</p>{/if}
 </Sheet>
 
 <style>
@@ -108,7 +102,6 @@
   h2 { font-size: 0.85rem; font-weight: 750; color: var(--muted); letter-spacing: 0.04em; }
   .desc { font-size: 0.82rem; color: var(--muted); }
   .note { font-size: 0.85rem; color: var(--muted); padding: 10px 12px; border-radius: 12px; background: var(--surface-2); }
-  .pending { font-size: 0.85rem; font-weight: 650; color: var(--primary); text-align: center; }
   .modes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
   .modes label {
     position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px;

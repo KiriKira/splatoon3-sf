@@ -93,6 +93,12 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
   return s;
 }
 
+/** Does a settings change alter how the current round would be generated? */
+function affectsRound(a: Settings, b: Settings): boolean {
+  const norm = (x: Settings) => ({ ...x, fixedMode: x.mode === "fixed" ? x.fixedMode : null });
+  return JSON.stringify(norm(a)) !== JSON.stringify(norm(b));
+}
+
 export class Room extends DurableObject<Env> {
   private s: RoomState | null = null;
 
@@ -277,38 +283,23 @@ export class Room extends DurableObject<Env> {
         me.name = cleanName(msg.name) || fail("请输入昵称");
         return;
 
-      case "settings":
+      case "settings": {
         hostOnly();
+        const before = s.settings;
         s.settings = validSettings(s.settings, msg.settings ?? {});
+        // Changing the rules voids the current round: re-roll it under the new rules.
+        // The voided round's map goes back into the pool (it doesn't count as drawn).
+        if (r && r.phase !== "revealed" && affectsRound(before, s.settings)) this.roll(true);
         return;
+      }
 
       case "next":
-      case "reroll": {
+      case "reroll":
         hostOnly();
         if (msg.t === "reroll" && !r) fail("还没有开始对局");
         if (msg.t === "reroll" && r?.phase === "revealed") fail("本局已公布，请开始下一局");
-        const base = msg.t === "reroll" ? s.prevHistory : s.history;
-        const online = s.members.filter((m) => this.isOnline(m)).length;
-        const reroll = msg.t === "reroll";
-        const poolBase = reroll ? s.prevMapPool : s.mapPool;
-        const g = generateRound(s.settings, base, online, rng, poolBase, reroll ? r!.map : null);
-        s.prevMapPool = poolBase;
-        s.mapPool = g.mapPool;
-        const no = msg.t === "reroll" ? r!.no : (r?.no ?? 0) + 1;
-        s.prevHistory = base;
-        s.history = pushHistory(base, g.entry as HistoryEntry);
-        if (msg.t === "reroll" && r?.drawn) {
-          // A reroll after the draw undoes the draw too.
-          s.history = { ...s.history, undercovers: s.history.undercovers.slice(0, -1) };
-        }
-        s.round = {
-          no, mode: g.mode, map: g.map, settings: { ...s.settings }, teams: g.teams, themes: g.themes,
-          phase: s.settings.undercover === "none" ? "playing" : "seating", drawn: false, secret: null,
-        };
-        const entry = { no, mode: g.mode, map: g.map };
-        s.recent = [entry, ...s.recent.filter((x) => x.no !== no)].slice(0, 8);
+        this.roll(msg.t === "reroll");
         return;
-      }
 
       case "claim": {
         if (!r) fail("还没有开始对局");
@@ -409,6 +400,28 @@ export class Room extends DurableObject<Env> {
       default:
         fail("未知操作");
     }
+  }
+
+  /** Generate a new round, or replace the current one (reroll) as if it never happened. */
+  private roll(reroll: boolean) {
+    const s = this.s!;
+    const r = s.round;
+    // A reroll starts from the state before the current round, so its map, weapons,
+    // tasks and undercover draw are all forgotten.
+    const base = reroll ? s.prevHistory : s.history;
+    const poolBase = reroll ? s.prevMapPool : s.mapPool;
+    const online = s.members.filter((m) => this.isOnline(m)).length;
+    const g = generateRound(s.settings, base, online, rng, poolBase, reroll ? (r?.map ?? null) : null);
+    const no = reroll ? r!.no : (r?.no ?? 0) + 1;
+    s.prevHistory = base;
+    s.prevMapPool = poolBase;
+    s.history = pushHistory(base, g.entry as HistoryEntry);
+    s.mapPool = g.mapPool;
+    s.round = {
+      no, mode: g.mode, map: g.map, settings: { ...s.settings }, teams: g.teams, themes: g.themes,
+      phase: s.settings.undercover === "none" ? "playing" : "seating", drawn: false, secret: null,
+    };
+    s.recent = [{ no, mode: g.mode, map: g.map }, ...s.recent.filter((x) => x.no !== no)].slice(0, 8);
   }
 
   private draw() {
