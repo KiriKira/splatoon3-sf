@@ -1,0 +1,23 @@
+{
+  "name": "splatoon3-sf",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --watch & wrangler dev",
+    "build": "vite build",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.worker.json --noEmit",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "vite build && wrangler dev",
+    "deploy": "vite build && wrangler deploy"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "svelte": "^5.62.0",
+    "svelte-check": "^4.8.1",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "wrangler": "^4.176.0"
+  }
+}

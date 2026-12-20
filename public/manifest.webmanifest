@@ -1,0 +1,9 @@
+{
+  "name": "SPLAT ROOM 斯普拉遁私房助手",
+  "short_name": "SPLAT ROOM",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#111015",
+  "theme_color": "#111015",
+  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
