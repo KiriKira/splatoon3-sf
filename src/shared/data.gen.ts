@@ -215,7 +215,7 @@ export const SPECIAL_NAMES: Record<string, string> = {
   "SpUltraShot": "终极发射",
   "SpUltraStamp": "终极印章"
 };
-export const MAP_ROWS: [id: string, name: string][] = [["Vss_AutoWalk", "龙宫转运站"], ["Vss_BigSlope", "臭鱼干温泉"], ["Vss_Carousel", "醋饭海洋世界"], ["Vss_Crank", "十路通高架桥下"], ["Vss_Cross", "贝见亭"], ["Vss_District", "鳗鲶区"], ["Vss_Factory", "鱼露遗迹"], ["Vss_Hiagari", "鬼头刀SPA度假区"], ["Vss_Jyoheki", "比目鱼住宅区"], ["Vss_Kaisou", "真鲭跨海大桥"], ["Vss_Line", "座头购物中心"], ["Vss_Manbou", "蛮颓大巨蛋"], ["Vss_Nagasaki", "鲟鱼造船厂"], ["Vss_Pillar", "鬼蝠鲼玛利亚号"], ["Vss_Pivot", "金眼鲷美术馆"], ["Vss_Propeller", "旗鱼机场"], ["Vss_Ruins", "葱鲔鱼煤矿场"], ["Vss_Scrap", "鱼肉碎金属"], ["Vss_Section", "塔拉波特购物公园"], ["Vss_Spider", "高脚经济特区"], ["Vss_Temple", "竹蛏疏洪道"], ["Vss_Twist", "大比目鱼海运中心"], ["Vss_Upland", "海女美术大学"], ["Vss_Wave", "昆布赛道"], ["Vss_Yagara", "烟管鱼市场"], ["Vss_Yunohana", "温泉花大峡谷"]];
+export const MAP_ROWS: [id: string, name: string][] = [["Vss_AutoWalk", "龙宫转运站"], ["Vss_BigSlope", "臭鱼干温泉"], ["Vss_Carousel", "醋饭海洋世界"], ["Vss_Crank", "十路通高架桥下"], ["Vss_Cross", "贝见亭"], ["Vss_District", "鳗鲶区"], ["Vss_Factory", "鱼露遗迹"], ["Vss_Hiagari", "鬼头刀SPA度假区"], ["Vss_Jyoheki", "比目鱼住宅区"], ["Vss_Kaisou", "真鲭跨海大桥"], ["Vss_Line", "座头购物中心"], ["Vss_Nagasaki", "鲟鱼造船厂"], ["Vss_Pillar", "鬼蝠鲼玛利亚号"], ["Vss_Pivot", "金眼鲷美术馆"], ["Vss_Propeller", "旗鱼机场"], ["Vss_Ruins", "葱鲔鱼煤矿场"], ["Vss_Scrap", "鱼肉碎金属"], ["Vss_Section", "塔拉波特购物公园"], ["Vss_Spider", "高脚经济特区"], ["Vss_Temple", "竹蛏疏洪道"], ["Vss_Twist", "大比目鱼海运中心"], ["Vss_Upland", "海女美术大学"], ["Vss_Wave", "昆布赛道"], ["Vss_Yagara", "烟管鱼市场"], ["Vss_Yunohana", "温泉花大峡谷"]];
 export const TASKS: string[] = [
   "禁止用主武器（只能用副武器和大招）",
   "大招只能在出生台开（大好了必须开）",

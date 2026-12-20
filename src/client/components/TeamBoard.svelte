@@ -96,7 +96,7 @@
     background: rgb(0 0 0 / 0.18); font-size: 0.75rem; font-weight: 700;
   }
   .theme span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .theme img { flex: none; }
+  .theme img { flex: none; width: 20px; height: 20px; padding: 1px; border-radius: 50%; background: #8f8d9b; }
   .slots { display: grid; gap: 8px; }
   @media (min-width: 760px) {
     .board { gap: 16px; }

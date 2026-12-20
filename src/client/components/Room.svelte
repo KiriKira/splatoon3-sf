@@ -7,7 +7,6 @@
   import { rulesSummary } from "../lib/labels";
   import { toast } from "../lib/toast.svelte";
   import Icon from "./Icon.svelte";
-  import IdentityCard from "./IdentityCard.svelte";
   import MapPool from "./MapPool.svelte";
   import MembersSheet from "./MembersSheet.svelte";
   import RevealOverlay from "./RevealOverlay.svelte";
@@ -15,6 +14,7 @@
   import SettingsSheet from "./SettingsSheet.svelte";
   import type SlotCard from "./SlotCard.svelte";
   import TeamBoard from "./TeamBoard.svelte";
+  import UndercoverNotice from "./UndercoverNotice.svelte";
   import ThemeButton from "./ThemeButton.svelte";
 
   let { code, go }: { code: string; go: (path: string) => void } = $props();
@@ -88,13 +88,16 @@
   const mySeat = $derived(!!myId && slots.some((s) => s.member === myId));
   const hasUndercover = $derived(!!round && round.settings.undercover !== "none");
 
-  // ---- vibration cue when the undercover is drawn (everyone seated buzzes alike)
-  let lastDrawnRound = 0;
+  // ---- buzz the undercover's phone when they are drawn (not on page load)
+  let ucSeen: number | null = null;
+  let primed = false;
   $effect(() => {
-    if (round?.drawn && round.no !== lastDrawnRound) {
-      if (lastDrawnRound !== 0 && mySeat) navigator.vibrate?.([30, 50, 30]);
-      lastDrawnRound = round.no;
+    if (!round) return;
+    if (you?.undercover && ucSeen !== round.no) {
+      if (primed) navigator.vibrate?.([30, 50, 30]);
+      ucSeen = round.no;
     }
+    primed = true;
   });
 
   // ---- reveal overlay: show once per round
@@ -224,9 +227,9 @@
             {/if}
           </div>
         {:else if hasUndercover && round.drawn && round.phase === "playing"}
-          {#if mySeat}
-            <IdentityCard undercover={you?.undercover ?? null} rule={round.settings.undercover} mode={round.mode} />
-          {:else}
+          {#if you?.undercover}
+            <UndercoverNotice task={you.undercover.task} mode={round.mode} />
+          {:else if !mySeat}
             <p class="banner muted">本局你在观战。卧底已经抽好了，看看你能不能猜出来。</p>
           {/if}
         {/if}

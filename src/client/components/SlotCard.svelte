@@ -132,8 +132,8 @@
     word-break: break-all;
   }
   .kit { display: flex; gap: 4px; }
-  .kit-i { width: 24px; height: 24px; padding: 2px; border-radius: 7px; background: light-dark(#27252e, #0d0c11); }
-  .kit-i.sp { background: light-dark(#27252e, #0d0c11); }
+  /* Mid grey: the icons are black-outlined white glyphs, so both parts stay visible in either theme. */
+  .kit-i { width: 28px; height: 28px; padding: 2px; border-radius: 8px; background: #8f8d9b; }
   .kit-i :global(.ki) { width: 100%; height: 100%; background: none; }
   .task {
     position: relative;

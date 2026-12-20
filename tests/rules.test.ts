@@ -124,4 +124,7 @@ test("fixed mode is respected", () => {
 
 test("data sanity", () => {
   assert.equal(WEAPONS.length, 174);
+  // 25 battle stages; Salmon Run–only stages (Vss_Manbou / 蛮颓大巨蛋) must not appear.
+  assert.equal(MAPS.length, 25);
+  assert.ok(!MAPS.some((m) => m.id === "Vss_Manbou"));
 });

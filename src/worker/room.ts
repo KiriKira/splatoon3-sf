@@ -103,8 +103,13 @@ export class Room extends DurableObject<Env> {
       if (this.s) {
         // Rooms stored by an older version lack these fields.
         this.s.settings = { ...DEFAULT_SETTINGS, ...this.s.settings };
-        this.s.mapPool ??= emptyMapPool();
-        this.s.prevMapPool ??= emptyMapPool();
+        // Drop map ids that are no longer in the data (e.g. the removed Salmon Run–only stage).
+        const known = (p: MapPool | undefined): MapPool => ({
+          played: (p?.played ?? []).filter((id) => MAP_BY_ID.has(id)),
+          banned: (p?.banned ?? []).filter((id) => MAP_BY_ID.has(id)),
+        });
+        this.s.mapPool = known(this.s.mapPool);
+        this.s.prevMapPool = known(this.s.prevMapPool);
       }
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));

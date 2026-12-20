@@ -55,7 +55,7 @@ await shot(host, "03-lobby");
 
 // Map pool (default rule: no-repeat). Host strikes 3 maps; guests see them greyed.
 const tiles = host.page.locator(".pool .tile button");
-assert((await tiles.count()) === 26, "26 map tiles for host");
+assert((await tiles.count()) === 25, "25 map tiles for host");
 assert((await guests[0].page.locator(".pool .tile button").count()) === 0, "guests can't toggle");
 for (const i of [0, 1, 2]) await tiles.nth(i).click();
 await guests[0].page.waitForFunction(() => document.querySelectorAll(".pool .tile.banned").length === 3, null, { timeout: 8000 });
@@ -110,19 +110,13 @@ await host.page.waitForSelector("text=公布卧底", { timeout: 10000 });
 await guests[7].page.waitForSelector("text=本局你在观战");
 let ucNames = [];
 for (const p of seaters) {
-  const card = p.page.locator("button.id");
-  await card.waitFor();
-  const box = await card.boundingBox();
-  await p.page.mouse.move(box.x + 20, box.y + 20);
-  await p.page.mouse.down();
-  await p.page.waitForTimeout(150);
-  const txt = await card.textContent();
-  if (txt.includes("你是卧底")) {
+  const notice = await p.page.$(".uc");
+  if (notice) {
+    const txt = await notice.textContent();
+    assert(txt.includes("你是卧底") && txt.includes("秘密任务"), "undercover notice with secret task");
     ucNames.push(p.name);
-    assert(txt.includes("秘密任务"), "undercover has a secret task");
-    await shot(p, "06-undercover-peek");
+    await shot(p, "06-undercover");
   }
-  await p.page.mouse.up();
 }
 console.log("undercover:", ucNames);
 assert(ucNames.length === 1, "exactly one undercover");

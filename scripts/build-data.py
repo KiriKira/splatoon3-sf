@@ -18,6 +18,9 @@ def tail(path):
 
 weapons = re.findall(r'\{ id: "((?!Vss)[^"]+)", name: "([^"]+)" \}', src)
 maps = re.findall(r'\{ id: "(Vss_[^"]+)", name: "([^"]+)"', src)
+# Vss_Manbou (蛮颓大巨蛋 / Grand Splatlands Bowl) is a Salmon Run–only stage: not playable in battles.
+COOP_ONLY = {"Vss_Manbou"}
+maps = [m for m in maps if m[0] not in COOP_ONLY]
 tasks = re.findall(r'^  "(.*)",$', src.split("window.SPL_TASK")[1], re.M)
 
 subs, sps = {}, {}
