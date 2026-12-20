@@ -1,12 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
-import { MODE_IDS, type ModeId } from "../shared/data";
+import { MAP_BY_ID, MAPS, MODE_IDS, type ModeId } from "../shared/data";
 import {
-  drawUndercover, emptyHistory, generateRound, pushHistory, pushUndercovers, rollTasks,
+  drawUndercover, emptyHistory, emptyMapPool, generateRound, pushHistory, pushUndercovers, rollTasks, toggleMap,
   type History, type HistoryEntry,
 } from "../shared/rules";
 import {
   DEFAULT_SETTINGS, MAX_MEMBERS, NAME_MAX,
-  type ClientEnvelope, type ClientMsg, type PublicRoom, type PublicRound, type ServerMsg,
+  type ClientEnvelope, type ClientMsg, type MapPool, type PublicRoom, type PublicRound, type ServerMsg,
   type Settings, type TaskRef, type YouInfo,
 } from "../shared/types";
 
@@ -34,6 +34,9 @@ interface RoomState {
   prevHistory: History;
   history: History;
   recent: PublicRoom["recent"];
+  mapPool: MapPool;
+  /** Map pool as it was before the current round, so a reroll can put the map back */
+  prevMapPool: MapPool;
 }
 
 interface Attachment { token: string; memberId: string | null; at: number }
@@ -78,6 +81,7 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
   pick("weapon", ["none", "random", "special", "sub", "main"]);
   pick("mode", ["random", "fixed"]);
   pick("fixedMode", MODE_IDS as unknown as ModeId[]);
+  pick("map", ["none", "random", "norepeat"]);
   pick("task", ["none", "all", "undercover"]);
   pick("undercover", ["none", "one", "each"]);
   pick("teamSize", [0, 1, 2, 3, 4]);
@@ -96,6 +100,12 @@ export class Room extends DurableObject<Env> {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.s = (await ctx.storage.get<RoomState>("s")) ?? null;
+      if (this.s) {
+        // Rooms stored by an older version lack these fields.
+        this.s.settings = { ...DEFAULT_SETTINGS, ...this.s.settings };
+        this.s.mapPool ??= emptyMapPool();
+        this.s.prevMapPool ??= emptyMapPool();
+      }
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
   }
@@ -113,6 +123,7 @@ export class Room extends DurableObject<Env> {
         code, createdAt: Date.now(), v: 1, pendingHostToken: String(token), hostId: null,
         members: [], banned: [], settings: { ...DEFAULT_SETTINGS }, round: null,
         prevHistory: emptyHistory(), history: emptyHistory(), recent: [],
+        mapPool: emptyMapPool(), prevMapPool: emptyMapPool(),
       };
       await this.persist();
       return Response.json({ code });
@@ -273,7 +284,11 @@ export class Room extends DurableObject<Env> {
         if (msg.t === "reroll" && r?.phase === "revealed") fail("本局已公布，请开始下一局");
         const base = msg.t === "reroll" ? s.prevHistory : s.history;
         const online = s.members.filter((m) => this.isOnline(m)).length;
-        const g = generateRound(s.settings, base, online, rng);
+        const reroll = msg.t === "reroll";
+        const poolBase = reroll ? s.prevMapPool : s.mapPool;
+        const g = generateRound(s.settings, base, online, rng, poolBase, reroll ? r!.map : null);
+        s.prevMapPool = poolBase;
+        s.mapPool = g.mapPool;
         const no = msg.t === "reroll" ? r!.no : (r?.no ?? 0) + 1;
         s.prevHistory = base;
         s.history = pushHistory(base, g.entry as HistoryEntry);
@@ -321,6 +336,21 @@ export class Room extends DurableObject<Env> {
         if (r!.drawn) fail("已经指派过了");
         if (!r!.teams.flat().some((x) => x.member)) fail("还没有人入座");
         this.draw();
+        return;
+
+      case "mapToggle": {
+        hostOnly();
+        if (!MAP_BY_ID.has(msg.map)) fail("没有这张地图");
+        const next = toggleMap(s.mapPool, msg.map);
+        if (next.banned.length >= MAPS.length) fail("至少要留一张地图");
+        s.mapPool = next;
+        return;
+      }
+
+      case "mapReset":
+        hostOnly();
+        s.mapPool = emptyMapPool();
+        s.prevMapPool = emptyMapPool();
         return;
 
       case "reveal":
@@ -425,6 +455,7 @@ export class Room extends DurableObject<Env> {
       settings: s.settings,
       round,
       recent: s.recent,
+      mapPool: s.mapPool,
     };
   }
 

@@ -12,7 +12,11 @@ async function player(name, opts = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: opts.dark ? "dark" : "light" });
   const page = await ctx.newPage();
   page.on("pageerror", (e) => errors.push(`${name}: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && errors.push(`${name} console: ${m.text()}`));
+  page.on("console", (m) => {
+    // p2 is deliberately taken offline mid-test; its failed requests are expected.
+    if (m.type() !== "error" || (name === "p2" && m.text().includes("Failed to load resource"))) return;
+    errors.push(`${name} console: ${m.text()}`);
+  });
   if (opts.savedName) await ctx.addInitScript((n) => localStorage.setItem("sr.name", n), opts.savedName);
   return { name, ctx, page };
 }
@@ -49,6 +53,15 @@ await host.page.waitForFunction(() => document.querySelector(".members")?.textCo
 for (const g of guests.slice(1)) assert(!(await g.page.$("#jn")), `${g.name} should auto-join`);
 await shot(host, "03-lobby");
 
+// Map pool (default rule: no-repeat). Host strikes 3 maps; guests see them greyed.
+const tiles = host.page.locator(".pool .tile button");
+assert((await tiles.count()) === 26, "26 map tiles for host");
+assert((await guests[0].page.locator(".pool .tile button").count()) === 0, "guests can't toggle");
+for (const i of [0, 1, 2]) await tiles.nth(i).click();
+await guests[0].page.waitForFunction(() => document.querySelectorAll(".pool .tile.banned").length === 3, null, { timeout: 8000 });
+const struck = await host.page.$$eval(".pool .tile.banned .nm", (n) => n.map((x) => x.textContent));
+console.log("struck", struck);
+
 // Host turns on undercover (one) + tasks for undercover
 await host.page.click(".rules");
 await host.page.click("label:has-text('仅卧底')");
@@ -63,6 +76,10 @@ await host.page.waitForTimeout(400);
 await host.page.click(".go");
 await host.page.waitForSelector(".slot");
 await guests[0].page.waitForSelector(".slot");
+const roundMap = await host.page.$eval(".stage .mapname", (n) => n.textContent);
+assert(!struck.includes(roundMap), "struck map never drawn");
+await guests[0].page.waitForSelector(".pool .tile.now");
+assert((await guests[0].page.$eval(".pool .tile.now .nm", (n) => n.textContent)) === roundMap, "current map marked in pool");
 const slotCount = await host.page.$$eval(".slot", (n) => n.length);
 assert(slotCount === 8, "8 slots, got " + slotCount);
 await shot(host, "05-round-seating");
@@ -70,8 +87,9 @@ await shot(host, "05-round-seating");
 // Everyone but p8 claims a seat (p8 spectates). Two players race for the same seat.
 const seaters = [host, ...guests.slice(0, 7)];
 const race = await Promise.all([
-  seaters[0].page.locator(".slot .hit").nth(0).click(),
-  seaters[1].page.locator(".slot .hit").nth(0).click(),
+  // The loser's button may already be disabled by the winner's seat: don't wait for it.
+  seaters[0].page.locator(".slot .hit").nth(0).click({ force: true, timeout: 3000 }).catch(() => {}),
+  seaters[1].page.locator(".slot .hit").nth(0).click({ force: true, timeout: 3000 }).catch(() => {}),
 ]);
 await host.page.waitForTimeout(800);
 const seat0 = await host.page.locator(".slot").nth(0).locator(".who").textContent();
@@ -143,6 +161,13 @@ const hostWeapons = await host.page.$$eval(".slot .name", (n) => n.map((x) => x.
 await g.page.waitForFunction((w) => [...document.querySelectorAll(".slot .name")].map((x) => x.textContent).join("|") === w, hostWeapons, { timeout: 15000 });
 console.log("offline guest caught up");
 await shot(host, "09-round2");
+
+// Two rounds played + 3 struck → 5 greyed; reset brings all back.
+await guests[0].page.waitForFunction(() => document.querySelectorAll(".pool .tile.played, .pool .tile.banned").length === 5, null, { timeout: 8000 });
+await shot(guests[0], "11-pool");
+await host.page.click(".pool button:has-text('重置')");
+await guests[0].page.waitForFunction(() => document.querySelectorAll(".pool .tile.played, .pool .tile.banned").length === 0, null, { timeout: 8000 });
+console.log("map pool reset ok");
 
 // Light theme screenshot of a guest
 await shot(guests[2], "10-guest-light");

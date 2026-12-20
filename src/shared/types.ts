@@ -2,6 +2,8 @@ import type { ModeId } from "./data";
 
 export type WeaponRule = "none" | "random" | "special" | "sub" | "main";
 export type ModeRule = "random" | "fixed";
+/** none = pick in game; random = independent draws; norepeat = bag without replacement */
+export type MapRule = "none" | "random" | "norepeat";
 export type TaskRule = "none" | "all" | "undercover";
 export type UndercoverRule = "none" | "one" | "each";
 /** Players per team; 0 = auto (follows online member count) */
@@ -11,6 +13,7 @@ export interface Settings {
   weapon: WeaponRule;
   mode: ModeRule;
   fixedMode: ModeId;
+  map: MapRule;
   task: TaskRule;
   undercover: UndercoverRule;
   teamSize: TeamSize;
@@ -20,6 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weapon: "random",
   mode: "random",
   fixedMode: "zones",
+  map: "norepeat",
   task: "none",
   undercover: "none",
   teamSize: 0,
@@ -52,7 +56,8 @@ export type Phase = "seating" | "playing" | "revealed";
 export interface PublicRound {
   no: number;
   mode: ModeId;
-  map: string;
+  /** null when the map rule is "none" */
+  map: string | null;
   settings: Settings;
   teams: [Slot[], Slot[]];
   themes: [TeamTheme | null, TeamTheme | null];
@@ -61,6 +66,11 @@ export interface PublicRound {
   drawn: boolean;
   /** Filled only after reveal */
   reveal: { member: string; team: 0 | 1; task: TaskRef | null }[] | null;
+}
+
+export interface MapPool {
+  played: string[];
+  banned: string[];
 }
 
 export interface PublicMember {
@@ -78,7 +88,9 @@ export interface PublicRoom {
   settings: Settings;
   round: PublicRound | null;
   /** Recent rounds, newest first (mode + map), for the history strip */
-  recent: { no: number; mode: ModeId; map: string }[];
+  recent: { no: number; mode: ModeId; map: string | null }[];
+  /** No-repeat map pool: maps already drawn this cycle, and maps the host struck out */
+  mapPool: MapPool;
 }
 
 export interface YouInfo {
@@ -98,6 +110,8 @@ export type ClientMsg =
   | { t: "unclaim" }
   | { t: "clearSeat"; team: 0 | 1; slot: number }
   | { t: "draw" }
+  | { t: "mapToggle"; map: string }
+  | { t: "mapReset" }
   | { t: "reveal" }
   | { t: "kick"; member: string }
   | { t: "transfer"; member: string }

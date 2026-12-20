@@ -11,6 +11,11 @@ export const MODE_RULES: { v: Settings["mode"]; label: string }[] = [
   { v: "random", label: "随机" },
   { v: "fixed", label: "固定" },
 ];
+export const MAP_RULES: { v: Settings["map"]; label: string; desc: string }[] = [
+  { v: "none", label: "不随机", desc: "不抽地图，大家在游戏里自己选" },
+  { v: "random", label: "纯随机", desc: "每局从全部地图里独立随机，可能重复" },
+  { v: "norepeat", label: "不重复", desc: "抽过的地图变灰，全部抽完才开始新一轮；房主可以在页面底部的地图池里提前划掉不想玩的图，也可以一键重置" },
+];
 export const TASK_RULES: { v: Settings["task"]; label: string; desc: string }[] = [
   { v: "none", label: "无任务", desc: "" },
   { v: "all", label: "所有人", desc: "每个位置附带一条公开任务" },
@@ -32,6 +37,7 @@ export const TEAM_SIZES: { v: Settings["teamSize"]; label: string }[] = [
 export function rulesSummary(s: Settings, modeName: (id: Settings["fixedMode"]) => string): string[] {
   const out = [WEAPON_RULES.find((x) => x.v === s.weapon)!.label];
   out.push(s.mode === "fixed" ? `固定${modeName(s.fixedMode)}` : "模式随机");
+  out.push(s.map === "none" ? "自选地图" : s.map === "random" ? "地图纯随机" : "地图不重复");
   if (s.task !== "none") out.push(s.task === "all" ? "全员任务" : "卧底任务");
   if (s.undercover !== "none") out.push(s.undercover === "one" ? "卧底×1" : "卧底各1");
   if (s.teamSize) out.push(`${s.teamSize}v${s.teamSize}`);

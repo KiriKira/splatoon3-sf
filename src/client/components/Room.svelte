@@ -8,6 +8,7 @@
   import { toast } from "../lib/toast.svelte";
   import Icon from "./Icon.svelte";
   import IdentityCard from "./IdentityCard.svelte";
+  import MapPool from "./MapPool.svelte";
   import MembersSheet from "./MembersSheet.svelte";
   import RevealOverlay from "./RevealOverlay.svelte";
   import RoundStage from "./RoundStage.svelte";
@@ -255,6 +256,16 @@
             {/each}
           </ul>
         </section>
+      {/if}
+
+      {#if room.settings.map === "norepeat"}
+        <MapPool
+          pool={room.mapPool}
+          current={round?.map ?? null}
+          {isHost}
+          ontoggle={(id) => act({ t: "mapToggle", map: id })}
+          onreset={() => act({ t: "mapReset" })}
+        />
       {/if}
     {/if}
   </main>

@@ -6,13 +6,13 @@
  * (never the same mode three times in a row, no team with three chargers, …).
  */
 import { MAPS, MODE_IDS, TASKS, WEAPONS, isExtraTask, type ModeId, type Weapon } from "./data";
-import type { Settings, Slot, TaskRef, TeamTheme } from "./types";
+import type { MapPool, Settings, Slot, TaskRef, TeamTheme } from "./types";
 
 export type Rng = () => number;
 
 export interface History {
   modes: ModeId[]; // newest last
-  maps: string[];
+  maps: (string | null)[];
   weapons: string[][]; // one array per round
   themes: string[][]; // e.g. "special:SpBlower", "main:Shooter_Normal"
   tasks: number[][];
@@ -94,13 +94,39 @@ export function pickMode(h: History, rng: Rng): ModeId {
   }, rng)!;
 }
 
-export function pickMap(h: History, rng: Rng): string {
-  return weightedPick(MAPS, (m) => {
-    const s = sinceFlat(h.maps, m.id);
-    if (s <= 4) return 0.01;
-    if (s <= 8) return 0.3;
-    return 1;
-  }, rng)!.id;
+export const emptyMapPool = (): MapPool => ({ played: [], banned: [] });
+
+/**
+ * Pick the round's map.
+ * - random: independent uniform draw.
+ * - norepeat: draw without replacement from maps neither played nor struck out;
+ *   once every map is used, start a new cycle (host strikes stay).
+ * `avoid` (used by reroll) is skipped when there is any alternative.
+ */
+export function pickMap(rule: Settings["map"], pool: MapPool, rng: Rng, avoid: string | null = null): { map: string | null; pool: MapPool } {
+  if (rule === "none") return { map: null, pool };
+  const uniform = (ids: string[]) => {
+    const c = avoid && ids.length > 1 ? ids.filter((x) => x !== avoid) : ids;
+    return c[Math.floor(rng() * c.length)];
+  };
+  const all = MAPS.map((m) => m.id);
+  if (rule === "random") return { map: uniform(all), pool };
+  const banned = new Set(pool.banned);
+  let played = pool.played;
+  let avail = all.filter((id) => !banned.has(id) && !played.includes(id));
+  if (!avail.length) {
+    played = [];
+    avail = all.filter((id) => !banned.has(id));
+  }
+  if (!avail.length) avail = all;
+  const map = uniform(avail);
+  return { map, pool: { played: [...played, map], banned: pool.banned } };
+}
+
+export function toggleMap(pool: MapPool, id: string): MapPool {
+  if (pool.played.includes(id)) return { ...pool, played: pool.played.filter((x) => x !== id) };
+  if (pool.banned.includes(id)) return { ...pool, banned: pool.banned.filter((x) => x !== id) };
+  return { ...pool, banned: [...pool.banned, id] };
 }
 
 // ---------------------------------------------------------------- weapons
@@ -289,7 +315,7 @@ export function drawUndercover(
 
 export interface HistoryEntry {
   mode: ModeId;
-  map: string;
+  map: string | null;
   weapons: string[];
   themes: string[];
   tasks: number[];
@@ -297,15 +323,23 @@ export interface HistoryEntry {
 
 export interface GeneratedRound {
   mode: ModeId;
-  map: string;
+  map: string | null;
+  mapPool: MapPool;
   teams: [Slot[], Slot[]];
   themes: [TeamTheme | null, TeamTheme | null];
   entry: HistoryEntry;
 }
 
-export function generateRound(settings: Settings, h: History, online: number, rng: Rng): GeneratedRound {
+export function generateRound(
+  settings: Settings,
+  h: History,
+  online: number,
+  rng: Rng,
+  mapPool: MapPool = emptyMapPool(),
+  avoidMap: string | null = null,
+): GeneratedRound {
   const mode = settings.mode === "fixed" ? settings.fixedMode : pickMode(h, rng);
-  const map = pickMap(h, rng);
+  const { map, pool } = pickMap(settings.map, mapPool, rng, avoidMap);
   const sizes = teamSizes(settings.teamSize, online);
   const wr = rollWeapons(settings.weapon, sizes, h, rng);
   const tasks = settings.task === "all" ? rollTasks(sizes[0] + sizes[1], h, rng) : [];
@@ -316,6 +350,7 @@ export function generateRound(settings: Settings, h: History, online: number, rn
   return {
     mode,
     map,
+    mapPool: pool,
     teams,
     themes: wr.themes,
     entry: {

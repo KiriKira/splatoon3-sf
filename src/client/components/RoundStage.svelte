@@ -4,13 +4,17 @@
   import Img from "./Img.svelte";
 
   let { round, recent }: { round: NonNullable<PublicRoom["round"]>; recent: PublicRoom["recent"] } = $props();
-  const map = $derived(MAP_BY_ID.get(round.map));
+  const map = $derived(round.map ? MAP_BY_ID.get(round.map) : null);
   const past = $derived(recent.filter((r) => r.no !== round.no).slice(0, 5));
 </script>
 
 <section class="stage card" aria-label="第 {round.no} 局">
   <div class="banner">
-    <Img class="map" src={img.map(round.map)} alt="" eager />
+    {#if round.map}
+      <Img class="map" src={img.map(round.map)} alt="" eager />
+    {:else}
+      <div class="map free" aria-hidden="true"><span class="display">自选地图</span></div>
+    {/if}
     <span class="no display" aria-hidden="true">R{round.no}</span>
   </div>
   <div class="info">
@@ -18,13 +22,13 @@
       <Img class="micon" src={img.mode(round.mode)} alt="" eager />
       <div>
         <p class="mname display">{MODE_NAMES[round.mode]}</p>
-        <p class="mapname">{map?.name ?? round.map}</p>
+        <p class="mapname">{map?.name ?? "地图在游戏里自己选"}</p>
       </div>
     </div>
     {#if past.length}
       <ol class="past" aria-label="最近几局">
         {#each past as p (p.no)}
-          <li title="第 {p.no} 局 · {MODE_NAMES[p.mode]} · {MAP_BY_ID.get(p.map)?.name}">
+          <li title="第 {p.no} 局 · {MODE_NAMES[p.mode]}{p.map ? ` · ${MAP_BY_ID.get(p.map)?.name}` : ""}">
             <img src={img.mode(p.mode)} alt={MODE_NAMES[p.mode]} width="20" height="20" />
           </li>
         {/each}
@@ -37,6 +41,14 @@
   .stage { overflow: hidden; }
   .banner { position: relative; aspect-ratio: 16 / 7; max-height: 190px; width: 100%; background: var(--surface-2); }
   .banner :global(.map) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .free {
+    display: grid; place-items: center;
+    background:
+      repeating-linear-gradient(-45deg, transparent 0 14px, var(--line) 14px 28px),
+      var(--surface-2);
+    color: var(--faint); font-size: 1.6rem;
+  }
+  .free span { translate: 0 -14px; }
   .banner::after {
     content: ""; position: absolute; inset: 0;
     background: linear-gradient(180deg, transparent 45%, light-dark(rgb(255 255 255 / 0.65), rgb(28 27 34 / 0.75)) 88%, var(--surface));

@@ -1,16 +1,18 @@
 // Run: npm test   (statistical sanity checks for the round generator)
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { WEAPON_BY_ID, WEAPONS } from "../src/shared/data";
-import { emptyHistory, generateRound, pushHistory, type History } from "../src/shared/rules";
+import { MAPS, WEAPON_BY_ID, WEAPONS } from "../src/shared/data";
+import { emptyHistory, emptyMapPool, generateRound, pickMap, pushHistory, toggleMap, type History } from "../src/shared/rules";
+import type { MapPool } from "../src/shared/types";
 import { DEFAULT_SETTINGS, type Settings } from "../src/shared/types";
 
-function run(settings: Partial<Settings>, rounds: number, online = 8) {
+function run(settings: Partial<Settings>, rounds: number, online = 8, pool: MapPool = emptyMapPool()) {
   let h: History = emptyHistory();
   const out = [];
   for (let i = 0; i < rounds; i++) {
-    const g = generateRound({ ...DEFAULT_SETTINGS, ...settings }, h, online, Math.random);
+    const g = generateRound({ ...DEFAULT_SETTINGS, ...settings }, h, online, Math.random, pool);
     h = pushHistory(h, g.entry);
+    pool = g.mapPool;
     out.push(g);
   }
   return out;
@@ -30,11 +32,42 @@ test("random mode never repeats three times and rarely twice", () => {
   for (const [, c] of counts) assert.ok(c > rs.length * 0.18, "modes roughly balanced");
 });
 
-test("maps avoid the last four rounds almost always", () => {
-  const rs = run({}, 2000);
-  let hits = 0;
-  for (let i = 4; i < rs.length; i++) if (rs.slice(i - 4, i).some((r) => r.map === rs[i].map)) hits++;
-  assert.ok(hits / rs.length < 0.02, `recent map rate ${hits / rs.length}`);
+test("no-repeat maps: each cycle uses every map exactly once", () => {
+  const rs = run({ map: "norepeat" }, MAPS.length * 3);
+  for (let c = 0; c < 3; c++) {
+    const cycle = rs.slice(c * MAPS.length, (c + 1) * MAPS.length).map((r) => r.map);
+    assert.equal(new Set(cycle).size, MAPS.length, `cycle ${c}`);
+  }
+});
+
+test("no-repeat maps: host strikes are never drawn and survive new cycles", () => {
+  let pool = emptyMapPool();
+  const struck = MAPS.slice(0, 5).map((m) => m.id);
+  for (const id of struck) pool = toggleMap(pool, id);
+  const rs = run({ map: "norepeat" }, (MAPS.length - 5) * 3, 8, pool);
+  assert.ok(rs.every((r) => !struck.includes(r.map!)));
+  assert.equal(new Set(rs.slice(0, MAPS.length - 5).map((r) => r.map)).size, MAPS.length - 5);
+});
+
+test("map toggle: played → back in pool; banned → back; free → banned", () => {
+  let pool: MapPool = { played: ["A"], banned: ["B"] };
+  assert.deepEqual(toggleMap(pool, "A"), { played: [], banned: ["B"] });
+  assert.deepEqual(toggleMap(pool, "B"), { played: ["A"], banned: [] });
+  assert.deepEqual(toggleMap(pool, "C"), { played: ["A"], banned: ["B", "C"] });
+});
+
+test("reroll avoids the map it replaces when possible", () => {
+  for (let i = 0; i < 200; i++) {
+    const first = pickMap("norepeat", emptyMapPool(), Math.random);
+    const again = pickMap("norepeat", emptyMapPool(), Math.random, first.map);
+    assert.notEqual(again.map, first.map);
+  }
+});
+
+test("map rule none gives no map; random can repeat", () => {
+  assert.ok(run({ map: "none" }, 5).every((r) => r.map === null));
+  const rs = run({ map: "random" }, 300);
+  assert.ok(rs.some((r, i) => i > 0 && r.map === rs[i - 1].map) || new Set(rs.map((r) => r.map)).size === MAPS.length);
 });
 
 test("pure random: 8 independent draws, every weapon reachable", () => {

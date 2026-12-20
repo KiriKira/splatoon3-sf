@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { MODE_IDS, MODE_NAMES, img } from "../../shared/data";
   import type { Settings } from "../../shared/types";
-  import { MODE_RULES, TASK_RULES, TEAM_SIZES, UNDERCOVER_RULES, WEAPON_RULES } from "../lib/labels";
+  import { MAP_RULES, MODE_RULES, TASK_RULES, TEAM_SIZES, UNDERCOVER_RULES, WEAPON_RULES } from "../lib/labels";
   import Segmented from "./Segmented.svelte";
   import Sheet from "./Sheet.svelte";
 
@@ -70,8 +70,14 @@
         {/each}
       </div>
     {:else}
-      <p class="desc">随机但不扎堆：上一局的模式很少连着出，绝不会连续三局相同；地图近几局不重复。</p>
+      <p class="desc">随机但不扎堆：上一局的模式很少连着出，绝不会连续三局相同。</p>
     {/if}
+  </section>
+
+  <section class="group">
+    <h2>地图</h2>
+    <Segmented label="地图规则" options={MAP_RULES} value={draft.map} disabled={!editable} onchange={(v) => set({ map: v })} />
+    <p class="desc">{desc(MAP_RULES, draft.map)}</p>
   </section>
 
   <section class="group">
