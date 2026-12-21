@@ -62,23 +62,43 @@ const SQUID_KILL: Task[] = [
   t("t6", "tower", "临阵脱逃", 3, "刚到达敌方任意检查点时下塔，累积完成3次"),
 ];
 
+const m = (id: string, mode: ModeId, text: string): Task => ({ id, mode, title: null, stars: null, text, on: true });
+
+/** Old tasks 34 and 36 used to list one rule per mode; now split into per-mode tasks. */
+const LEGACY_SPLIT: Task[] = [
+  // old-34
+  m("old-34-t", "tower", "不能击杀塔上的人"),
+  m("old-34-z", "zones", "区域被确保期间不能杀人"),
+  m("old-34-r", "rainmaker", "不能击杀拿鱼虎的人"),
+  m("old-34-c", "clams", "不能击杀身上有4个以上小蛤蜊的人"),
+  // old-36
+  m("old-36-t", "tower", "塔上有敌人时只能击杀塔上的人，塔上没有敌人时可以自由击杀"),
+  m("old-36-z", "zones", "区域内有敌人时只能击杀区域内的人，区域内没有敌人时可以自由击杀"),
+  m("old-36-r", "rainmaker", "敌人拿着鱼虎时只能击杀拿鱼虎的人，其他时候可以自由击杀"),
+  m("old-36-c", "clams", "有敌人身上带着4个以上小蛤蜊时只能击杀这些人，没有时可以自由击杀"),
+];
+
 /**
  * The previous project's task list, numbered from 1 (ids old-1 … old-96).
- * All switched off for now; list the numbers to keep in LEGACY_ON.
+ * Only the numbers in LEGACY_ON are switched on.
  */
-const LEGACY_ON = new Set<number>([]);
+const LEGACY_ON = new Set<number>([7, 8, 12, 19]);
+/** Reworded old tasks */
+const LEGACY_EDIT: Record<number, string> = {
+  19: "每次死亡必须跳最前线的队友",
+};
 const EXTRA_PREFIX = "恭喜你踩到狗屎了：";
 const LEGACY: Task[] = LEGACY_TEXTS.map((text, i) => ({
   id: `old-${i + 1}`,
   mode: null,
   title: null,
   stars: null,
-  text,
+  text: LEGACY_EDIT[i + 1] ?? text,
   on: LEGACY_ON.has(i + 1),
   extra: text.startsWith(EXTRA_PREFIX) || undefined,
 }));
 
-export const ALL_TASKS: Task[] = [...SQUID_KILL, ...LEGACY];
+export const ALL_TASKS: Task[] = [...SQUID_KILL, ...LEGACY_SPLIT, ...LEGACY];
 export const TASK_BY_ID = new Map(ALL_TASKS.map((x) => [x.id, x]));
 /** Tasks that can be drawn in a round of `mode` */
 export const tasksFor = (mode: ModeId | null): Task[] =>

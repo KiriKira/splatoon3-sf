@@ -126,10 +126,16 @@ test("tasks for all: one per slot, all distinct", () => {
   }
 });
 
-test("task catalog: ids unique, 32 curated tasks on, legacy off", () => {
+test("task catalog: ids unique, 32 curated + 4 old + 8 split tasks on", () => {
   assert.equal(new Set(ALL_TASKS.map((t) => t.id)).size, ALL_TASKS.length);
-  assert.equal(ALL_TASKS.filter((t) => t.on).length, 32);
-  assert.equal(ALL_TASKS.filter((t) => t.id.startsWith("old-")).length, 96);
+  assert.equal(ALL_TASKS.filter((t) => t.on).length, 44);
+  assert.deepEqual(ALL_TASKS.filter((t) => t.on && /^old-\d+$/.test(t.id)).map((t) => t.id), ["old-7", "old-8", "old-12", "old-19"]);
+  assert.equal(TASK_BY_ID.get("old-19")!.text, "每次死亡必须跳最前线的队友");
+  // Every mode gets exactly 2 split tasks (one from old 34, one from old 36).
+  for (const mode of ["zones", "tower", "rainmaker", "clams"]) {
+    assert.equal(ALL_TASKS.filter((t) => t.on && t.id.startsWith("old-3") && t.mode === mode).length, 2);
+  }
+  assert.equal(ALL_TASKS.filter((t) => /^old-\d+$/.test(t.id)).length, 96);
 });
 
 test("fixed mode is respected", () => {
