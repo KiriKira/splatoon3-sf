@@ -77,7 +77,7 @@ await shot(host, "04-settings");
 await host.page.keyboard.press("Escape");
 await host.page.waitForTimeout(400);
 
-// Start round: 9 online → auto 4v4
+// Start round: default 4v4, 9 online → one spectator
 await host.page.click(".go");
 await host.page.waitForSelector(".slot");
 await guests[0].page.waitForSelector(".slot");

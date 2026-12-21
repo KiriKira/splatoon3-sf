@@ -107,7 +107,7 @@ test("main unified: same family within each team", () => {
 });
 
 test("none: placeholders, auto team sizes", () => {
-  const [r] = run({ weapon: "none" }, 1, 5);
+  const [r] = run({ weapon: "none", teamSize: 0 }, 1, 5);
   assert.deepEqual(r.teams.map((t) => t.length), [3, 2]);
   assert.ok(r.teams.flat().every((s) => s.weapon === null));
 });
@@ -147,4 +147,9 @@ test("data sanity", () => {
   // 25 battle stages; Salmon Run–only stages (Vss_Manbou / 蛮颓大巨蛋) must not appear.
   assert.equal(MAPS.length, 25);
   assert.ok(!MAPS.some((m) => m.id === "Vss_Manbou"));
+});
+
+test("default team size is 4v4 regardless of headcount", () => {
+  const [r] = run({}, 1, 5);
+  assert.deepEqual(r.teams.map((t) => t.length), [4, 4]);
 });

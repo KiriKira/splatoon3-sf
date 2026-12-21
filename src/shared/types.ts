@@ -30,7 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   task: "none",
   undercover: "none",
   spectate: "visible",
-  teamSize: 0,
+  teamSize: 4,
 };
 
 export const MAX_MEMBERS = 10;
