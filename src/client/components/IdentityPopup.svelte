@@ -3,6 +3,7 @@
   import type { TaskRef, UndercoverRule } from "../../shared/types";
   import Icon from "./Icon.svelte";
   import Ink from "./Ink.svelte";
+  import { buzz, openModal } from "../lib/compat";
 
   /** Pops up once on each seated player's screen right after the undercover draw. */
   let {
@@ -24,8 +25,8 @@
   const text = $derived(taskLine(taskView(task, mode)));
   let dlg = $state<HTMLDialogElement>();
   $effect(() => {
-    dlg?.showModal();
-    navigator.vibrate?.(undercover ? [40, 60, 40, 60, 80] : 25);
+    if (dlg) openModal(dlg);
+    buzz(undercover ? [40, 60, 40, 60, 80] : 25);
   });
 </script>
 

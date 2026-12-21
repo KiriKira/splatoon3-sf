@@ -163,10 +163,14 @@ const ucPlayer = seaters.find((p) => ucNames.includes(p.name));
 const ucNick = (await ucPlayer.page.$eval(".slot.me .who", (n) => n.textContent)).replace("（我）", "");
 const cardOf = (p, nick) => p.page.locator(".slot.votable").filter({ has: p.page.locator(".who", { hasText: new RegExp(`^${nick}$`) }) });
 let castVotes = 0;
+let ucVotes = 0;
 for (const p of seaters) {
   if (castVotes >= 6) break;
   if (p === ucPlayer) await p.page.locator(".slot.votable .hit").first().click(); // the undercover plays along
-  else await cardOf(p, ucNick).locator(".hit").click();
+  else {
+    await cardOf(p, ucNick).locator(".hit").click();
+    ucVotes++;
+  }
   await p.page.waitForSelector(".slot.suspect");
   castVotes++;
 }
@@ -180,7 +184,7 @@ await cardOf(changer, ucNick).locator(".hit").click();
 await host.page.waitForSelector(`text=已投 ${castVotes}/8`, { timeout: 8000 });
 assert((await guests[7].page.$$(".slot.votable")).length === 0, "spectators can't vote");
 const liveTally = await guests[7].page.locator(".slot", { hasText: ucNick }).locator(".tally").textContent();
-assert(liveTally === `${castVotes - 1} 票`, `live tally before the reveal (${liveTally})`);
+assert(liveTally === `${ucVotes} 票`, `live tally before the reveal (${liveTally})`);
 await shot(changer, "07-voting");
 console.log("votes cast:", castVotes);
 
@@ -189,7 +193,7 @@ await host.page.click("text=公布卧底");
 await guests[0].page.waitForSelector("dialog.reveal[open]");
 await guests[0].page.waitForTimeout(1600);
 const revealTxt = await guests[0].page.$eval("dialog.reveal", (d) => d.textContent);
-assert(revealTxt.includes("被揪出来了") && revealTxt.includes(`${castVotes - 1} 票`), "reveal shows the vote verdict");
+assert(revealTxt.includes("被揪出来了") && revealTxt.includes(`${ucVotes} 票`), "reveal shows the vote verdict");
 assert((await guests[0].page.$$(".slot .tally")).length > 0, "tallies on the board after the reveal");
 await shot(guests[0], "08-reveal");
 await guests[0].page.click("text=知道了");

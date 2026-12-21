@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { buzz } from "../lib/compat";
   import { MAPS, img } from "../../shared/data";
   import type { MapPool } from "../../shared/types";
   import Icon from "./Icon.svelte";
@@ -36,7 +37,7 @@
   async function tap(id: string) {
     const st = stateOf(id);
     pending[id] = st === "free" ? "banned" : "free";
-    navigator.vibrate?.(8);
+    buzz(8);
     if (!(await ontoggle(id))) delete pending[id];
   }
 

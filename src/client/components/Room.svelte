@@ -6,6 +6,7 @@
   import { getName, getToken, setLastRoom, setName } from "../lib/identity";
   import { rulesSummary } from "../lib/labels";
   import { toast } from "../lib/toast.svelte";
+  import { buzz } from "../lib/compat";
   import Icon from "./Icon.svelte";
   import MapPool from "./MapPool.svelte";
   import MembersSheet from "./MembersSheet.svelte";
@@ -75,7 +76,7 @@
   async function claim(team: 0 | 1, slot: number, card: SlotCard | undefined) {
     if (!round || !myId) return;
     const mine = round.teams[team][slot].member === myId;
-    navigator.vibrate?.(8);
+    buzz(8);
     const r = await conn.send(mine ? { t: "unclaim" } : { t: "claim", team, slot });
     if (!r.ok) {
       card?.shake();
@@ -134,7 +135,7 @@
     else if (myVote.length < voteMax) next = [...myVote, member];
     else if (voteMax === 1) next = [member];
     else return toast(`最多投 ${voteMax} 人，先取消一个`, "info");
-    navigator.vibrate?.(8);
+    buzz(8);
     voteDraft = next;
     const r = await conn.send({ t: "vote", targets: next });
     voteDraft = null;

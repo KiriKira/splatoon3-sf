@@ -2,13 +2,14 @@
   import { WEAPON_BY_ID, img, taskLine, taskView, type ModeId } from "../../shared/data";
   import type { PublicMember, PublicRound } from "../../shared/types";
   import Ink from "./Ink.svelte";
+  import { buzz, openModal } from "../lib/compat";
 
   let { round, members, myId, onclose }: { round: PublicRound; members: PublicMember[]; myId: string | null; onclose: () => void } = $props();
 
   let dlg = $state<HTMLDialogElement>();
   $effect(() => {
-    dlg?.showModal();
-    navigator.vibrate?.([20, 60, 40]);
+    if (dlg) openModal(dlg);
+    buzz([20, 60, 40]);
   });
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "已离开";

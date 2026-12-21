@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
+  import { closeModal, isModalOpen, openModal } from "../lib/compat";
 
   let { open = $bindable(false), title, children, footer }: {
     open: boolean;
@@ -18,8 +19,8 @@
   }
 
   async function animateClose() {
-    if (!dlg?.open) return;
-    if (!canAnimateExit()) {
+    if (!dlg || !isModalOpen(dlg)) return;
+    if (!canAnimateExit() && typeof dlg.getAnimations === "function") {
       dlg.setAttribute("data-closing", "");
       const anims = dlg.getAnimations({ subtree: false });
       await Promise.race([
@@ -28,13 +29,13 @@
       ]);
       dlg.removeAttribute("data-closing");
     }
-    dlg.close();
+    closeModal(dlg);
   }
 
   $effect(() => {
     if (!dlg) return;
-    if (open && !dlg.open) dlg.showModal();
-    else if (!open && dlg.open) void animateClose();
+    if (open && !isModalOpen(dlg)) openModal(dlg);
+    else if (!open && isModalOpen(dlg)) void animateClose();
   });
 
   function onCancel(e: Event) {

@@ -13,6 +13,7 @@
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "lightningcss": "^1.33.0",
     "svelte": "^5.62.0",
     "svelte-check": "^4.8.1",
     "tsx": "^4.23.16",

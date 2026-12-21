@@ -40,6 +40,13 @@ export default {
       return json({ error: "busy" }, 503);
     }
 
+    // Client error reports (see src/client/lib/compat.ts) end up in Workers Logs.
+    if (parts[1] === "log" && parts.length === 2 && req.method === "POST") {
+      const text = (await req.text().catch(() => "")).slice(0, 4000);
+      console.log(JSON.stringify({ clientError: text, country: (req as { cf?: { country?: string } }).cf?.country ?? null }));
+      return new Response(null, { status: 204 });
+    }
+
     if (parts[1] === "stats" && parts.length === 2 && req.method === "GET") {
       try {
         const s = await statsStub(env).summary();
