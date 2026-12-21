@@ -10,8 +10,10 @@
     pendingSeat,
     isHost,
     peek = [],
+    myVote = null,
     onclaim,
     onclear,
+    onvote = () => {},
   }: {
     round: PublicRound;
     members: PublicMember[];
@@ -20,6 +22,9 @@
     isHost: boolean;
     /** Undercovers a spectator is allowed to see before the reveal */
     peek?: string[];
+    /** My current vote while voting is open (null = I can't vote) */
+    myVote?: string[] | null;
+    onvote?: (member: string) => void;
     onclaim: (team: 0 | 1, slot: number, card: SlotCard | undefined) => void;
     onclear: (team: 0 | 1, slot: number) => void;
   } = $props();
@@ -28,6 +33,14 @@
   const seatsLocked = $derived(round.drawn || round.phase === "revealed");
   const undercovers = $derived(new Set([...(round.reveal?.map((r) => r.member) ?? []), ...peek]));
   const cards: Record<string, SlotCard | undefined> = $state({});
+  const voted = $derived(new Set(round.voted));
+  const tally = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const list of Object.values(round.votes ?? {})) for (const id of list) n.set(id, (n.get(id) ?? 0) + 1);
+    return n;
+  });
+  const voteState = (id: string | null): "none" | "can" | "mine" =>
+    !myVote || !id || id === myId ? "none" : myVote.includes(id) ? "mine" : "can";
 
   function themeLabel(t: TeamTheme) {
     if (t.kind === "special") return { name: SPECIAL_NAMES[t.id], icon: img.sp(t.id) };
@@ -74,6 +87,10 @@
             claimable={!!myId && !seatsLocked && (!m.id || m.id === myId)}
             clearable={isHost && !seatsLocked}
             undercover={!!m.id && undercovers.has(m.id)}
+            vote={voteState(m.id)}
+            hasVoted={!!m.id && round.phase === "playing" && voted.has(m.id)}
+            tally={m.id && round.votes ? (tally.get(m.id) ?? 0) : null}
+            onvote={() => m.id && onvote(m.id)}
             onclaim={() => onclaim(t, i, cards[`${t}-${i}`])}
             onclear={() => onclear(t, i)}
           />

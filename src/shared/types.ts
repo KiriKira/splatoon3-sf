@@ -70,6 +70,12 @@ export interface PublicRound {
   drawn: boolean;
   /** Filled only after reveal */
   reveal: { member: string; team: 0 | 1; task: TaskRef | null }[] | null;
+  /** How many undercovers were drawn (0 before the draw) */
+  ucCount: number;
+  /** Members who have cast a vote for the undercover (not whom they voted for) */
+  voted: string[];
+  /** Everyone's votes (voter → suspects), filled only after reveal */
+  votes: Record<string, string[]> | null;
 }
 
 export interface MapPool {
@@ -104,6 +110,8 @@ export interface YouInfo {
   undercover: { task: TaskRef | null } | null;
   /** Spectators, when the host allows it: who the undercovers are this round */
   spectate: { member: string; team: 0 | 1; task: TaskRef | null }[] | null;
+  /** My own vote this round (only while voting is open) */
+  vote: string[] | null;
 }
 
 export type ClientMsg =
@@ -119,6 +127,7 @@ export type ClientMsg =
   | { t: "mapToggle"; map: string }
   | { t: "mapReset" }
   | { t: "reveal" }
+  | { t: "vote"; targets: string[] }
   | { t: "kick"; member: string }
   | { t: "transfer"; member: string }
   | { t: "takeover" }

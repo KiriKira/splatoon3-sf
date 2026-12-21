@@ -11,14 +11,27 @@
     navigator.vibrate?.([20, 60, 40]);
   });
 
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "已离开";
+  // Votes: an undercover is "caught" when nobody got more votes than them.
+  const votes = $derived(Object.entries(round.votes ?? {}));
+  const tally = $derived.by(() => {
+    const n = new Map<string, number>();
+    for (const [, list] of votes) for (const id of list) n.set(id, (n.get(id) ?? 0) + 1);
+    return n;
+  });
+  const top = $derived(Math.max(0, ...tally.values()));
   const list = $derived(
     (round.reveal ?? []).map((r) => {
       const slot = round.teams[r.team].find((s) => s.member === r.member);
+      const got = tally.get(r.member) ?? 0;
       return {
         ...r,
-        name: members.find((m) => m.id === r.member)?.name ?? "已离开",
+        name: nameOf(r.member),
         weapon: slot?.weapon ? WEAPON_BY_ID.get(slot.weapon) : null,
         taskText: taskLine(taskView(r.task, round.mode as ModeId)),
+        got,
+        verdict: votes.length ? (got > 0 && got >= top ? "被揪出来了！" : "成功潜伏！") : null,
+        guessers: votes.filter(([voter, l]) => voter !== r.member && l.includes(r.member)).map(([voter]) => nameOf(voter)),
       };
     }),
   );
@@ -38,6 +51,9 @@
             <p class="nm display">{u.name}{u.member === myId ? "（你）" : ""}</p>
             <p class="sub">{u.team === 0 ? "ALPHA" : "BRAVO"}{u.weapon ? ` · ${u.weapon.name}` : ""}</p>
             {#if u.taskText}<p class="tsk">任务：{u.taskText}</p>{/if}
+            {#if u.verdict}
+              <p class="vt"><b>{u.verdict}</b>{u.got} 票{u.guessers.length ? ` · 猜中：${u.guessers.join("、")}` : ""}</p>
+            {/if}
           </div>
         </div>
       {/each}
@@ -71,6 +87,8 @@
   .nm { font-size: clamp(1.6rem, 8vw, 2.3rem); line-height: 1.1; word-break: break-all; }
   .sub { font-weight: 700; opacity: 0.8; font-size: 0.85rem; }
   .tsk { margin-top: 4px; font-size: 0.85rem; font-weight: 600; }
+  .vt { margin-top: 6px; font-size: 0.85rem; font-weight: 650; }
+  .vt b { display: inline-block; margin-right: 6px; padding: 1px 8px; border-radius: 8px; background: rgb(0 0 0 / 0.22); color: #fff; font-weight: 800; }
   .close { --b-bg: #fff; --b-fg: #15131a; border: 0; min-width: 160px; }
 
   @media (prefers-reduced-motion: no-preference) {

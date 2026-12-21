@@ -13,9 +13,13 @@
     claimable,
     clearable,
     undercover = false,
+    vote = "none",
+    hasVoted = false,
+    tally = null,
     index,
     onclaim,
     onclear,
+    onvote = () => {},
   }: {
     team: 0 | 1;
     weaponId: string | null;
@@ -26,9 +30,16 @@
     claimable: boolean;
     clearable: boolean;
     undercover?: boolean;
+    /** Voting for the undercover: can I vote for this seat, and did I? */
+    vote?: "none" | "can" | "mine";
+    /** The person seated here has cast their vote */
+    hasVoted?: boolean;
+    /** Votes this seat got, shown after the reveal */
+    tally?: number | null;
     index: number;
     onclaim: () => void;
     onclear: () => void;
+    onvote?: () => void;
   } = $props();
 
   const w = $derived(weaponId ? WEAPON_BY_ID.get(weaponId) : null);
@@ -40,16 +51,19 @@
 </script>
 
 <div
-  class={["slot", `t${team}`, { me: isMe, taken: !!memberName && !isMe, pending, uc: undercover, shaking }]}
+  class={["slot", `t${team}`, { me: isMe, taken: !!memberName && !isMe, pending, uc: undercover, shaking, suspect: vote === "mine", votable: vote !== "none" }]}
   style:--i={index}
   onanimationend={(e) => e.animationName.includes("shake") && (shaking = false)}
 >
   <button
     class="hit"
     type="button"
-    disabled={!claimable}
-    aria-label={w ? `${w.name}${memberName ? `，${memberName}已入座` : "，点击入座"}` : `${index + 1} 号位`}
-    onclick={onclaim}
+    disabled={!claimable && vote === "none"}
+    aria-pressed={vote === "none" ? undefined : vote === "mine"}
+    aria-label={vote !== "none"
+      ? `${vote === "mine" ? "取消投票" : "投票给"} ${memberName}`
+      : w ? `${w.name}${memberName ? `，${memberName}已入座` : "，点击入座"}` : `${index + 1} 号位`}
+    onclick={() => (vote !== "none" ? onvote() : onclaim())}
   ></button>
 
   <div class="top">
@@ -81,6 +95,10 @@
   <div class="seat">
     {#if memberName}
       <span class="who">{isMe ? `${memberName}（我）` : memberName}</span>
+      {#if hasVoted}<span class="voted" title="已投票" aria-label="已投票"><Icon name="check" size={12} /></span>{/if}
+      <span class="grow"></span>
+      {#if vote === "mine"}<span class="ballot">我投的</span>{/if}
+      {#if tally}<span class="tally">{tally} 票</span>{/if}
       {#if clearable && !isMe}
         <button class="clear" type="button" aria-label="清空 {memberName} 的座位" onclick={onclear}><Icon name="close" size={14} /></button>
       {/if}
@@ -154,7 +172,7 @@
     display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 5px;
     font-size: 0.68rem; font-weight: 750; color: var(--tc-ink); background: var(--tc); vertical-align: 1px;
   }
-  .seat { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 26px; }
+  .seat { display: flex; align-items: center; gap: 6px; min-height: 26px; }
   .who {
     display: inline-flex; align-items: center; height: 24px; padding: 0 9px; border-radius: 999px;
     font-size: 0.8rem; font-weight: 700; max-width: 100%;
@@ -168,6 +186,18 @@
     display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
     border: 1px solid var(--line); background: var(--surface-2); color: var(--muted);
   }
+  .grow { flex: 1; }
+  .voted {
+    display: grid; place-items: center; flex: none; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--ok); color: #fff;
+  }
+  .ballot, .tally {
+    flex: none; padding: 1px 7px; border-radius: 999px; font-size: 0.72rem; font-weight: 750;
+    color: #fff; background: var(--danger);
+  }
+  .tally { color: var(--danger); background: color-mix(in oklab, var(--danger) 14%, var(--surface)); }
+  .slot.votable .hit:hover { background: color-mix(in oklab, var(--danger) 6%, transparent); }
+  .slot.suspect { border-color: var(--danger); box-shadow: 0 0 0 1.5px var(--danger), var(--shadow); }
   .stamp {
     position: absolute; z-index: 2; top: 8px; right: 8px;
     padding: 2px 8px; border: 2.5px solid var(--danger); border-radius: 8px;

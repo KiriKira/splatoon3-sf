@@ -120,6 +120,27 @@
     if (round?.phase !== "playing") idPopup = false;
   });
 
+  // ---- voting for the undercover before the reveal (seated players only)
+  // A local draft makes taps feel instant; the server's copy wins once it arrives.
+  let voteDraft = $state<string[] | null>(null);
+  const myVote = $derived(you?.vote ? (voteDraft ?? you.vote) : null);
+  const canVote = $derived(!!myVote && mySeat);
+  const voteMax = $derived(Math.max(1, round?.ucCount ?? 1));
+  const votedCount = $derived(round?.voted.length ?? 0);
+  async function vote(member: string) {
+    if (!myVote) return;
+    let next: string[];
+    if (myVote.includes(member)) next = myVote.filter((x) => x !== member);
+    else if (myVote.length < voteMax) next = [...myVote, member];
+    else if (voteMax === 1) next = [member];
+    else return toast(`最多投 ${voteMax} 人，先取消一个`, "info");
+    navigator.vibrate?.(8);
+    voteDraft = next;
+    const r = await conn.send({ t: "vote", targets: next });
+    voteDraft = null;
+    if (!r.ok) toast(r.err ?? "投票失败", "error");
+  }
+
   // ---- spectators the host lets peek
   const peek = $derived(
     round && you?.spectate
@@ -184,7 +205,8 @@
   const primary = $derived.by(() => {
     if (!round) return { label: "开始第一局", msg: { t: "next" } as ClientMsg, disabled: false };
     if (round.phase === "seating") return { label: `等待入座 ${seated}/${slots.length}`, msg: null, disabled: true };
-    if (hasUndercover && round.drawn && round.phase === "playing") return { label: "公布卧底", msg: { t: "reveal" } as ClientMsg, disabled: false };
+    if (hasUndercover && round.drawn && round.phase === "playing")
+      return { label: `公布卧底 · 已投 ${votedCount}/${seated}`, msg: { t: "reveal" } as ClientMsg, disabled: false };
     return { label: "下一局", msg: { t: "next" } as ClientMsg, disabled: false };
   });
 
@@ -192,7 +214,7 @@
     if (!round) return "等房主开始第一局";
     if (round.phase === "seating") return mySeat ? `已入座，等其他人 ${seated}/${slots.length}` : "看好游戏里的队伍和武器，点对应的位置入座";
     if (round.phase === "revealed") return "等房主开始下一局";
-    if (hasUndercover) return "卧底已就位，开打！";
+    if (hasUndercover) return mySeat ? (myVote?.length ? "已投票，公布前都可以改" : "打完点卡片投卧底") : "卧底已就位，开打！";
     return "对局中，等房主开始下一局";
   });
 
@@ -282,6 +304,16 @@
           {:else}
             <p class="banner muted">本局你在观战。卧底已经抽好了，看看你能不能猜出来。</p>
           {/if}
+          {#if canVote}
+            <div class="banner vote">
+              <p>
+                <b>投票猜卧底</b>点你怀疑的人的卡片{voteMax > 1 ? `，最多投 ${voteMax} 人` : ""}，公布前都可以改。
+                {myVote?.length ? "" : "还没投。"}
+              </p>
+              <div class="prog" style:--p={seated ? votedCount / seated : 0} aria-label="已投票 {votedCount}/{seated}"><span></span></div>
+              <p class="vote-n">已投 {votedCount}/{seated}</p>
+            </div>
+          {/if}
         {/if}
 
         {#key round.no + ":" + round.teams.flat().map((s) => s.weapon).join()}
@@ -292,6 +324,8 @@
             pendingSeat={conn.optimisticSeat}
             {isHost}
             peek={you?.spectate?.map((x) => x.member) ?? []}
+            myVote={canVote ? myVote : null}
+            onvote={vote}
             onclaim={claim}
             onclear={(team, slot) => act({ t: "clearSeat", team, slot })}
           />
@@ -444,6 +478,9 @@
   .clean.t1 { background: var(--bravo-soft); border-color: color-mix(in oklab, var(--bravo) 40%, transparent); }
   .clean :global(svg) { flex: none; color: var(--ok); }
   .clean b { margin-right: 8px; font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
+  .vote { border-color: color-mix(in oklab, var(--danger) 35%, transparent); }
+  .vote .prog span { background: var(--danger); }
+  .vote-n { font-size: 0.78rem; font-weight: 700; color: var(--muted); margin-top: -4px; }
   .peek { border-color: color-mix(in oklab, var(--danger) 45%, transparent); }
   .peek ul { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
   .peek li {

@@ -158,10 +158,38 @@ assert(weaponsAfter === weaponsBefore && (await host.page.$("text=公布卧底")
 await shot(guests[7], "06-spectator-peek");
 await shot(host, "07-playing");
 
+// Voting before the reveal: tap a card to vote; only "who has voted" is public until the reveal.
+const ucPlayer = seaters.find((p) => ucNames.includes(p.name));
+const ucNick = (await ucPlayer.page.$eval(".slot.me .who", (n) => n.textContent)).replace("（我）", "");
+const cardOf = (p, nick) => p.page.locator(".slot.votable").filter({ has: p.page.locator(".who", { hasText: new RegExp(`^${nick}$`) }) });
+let castVotes = 0;
+for (const p of seaters) {
+  if (castVotes >= 6) break;
+  if (p === ucPlayer) await p.page.locator(".slot.votable .hit").first().click(); // the undercover plays along
+  else await cardOf(p, ucNick).locator(".hit").click();
+  await p.page.waitForSelector(".slot.suspect");
+  castVotes++;
+}
+await host.page.waitForSelector(`text=已投 ${castVotes}/8`, { timeout: 8000 });
+// Changing your mind: un-vote then vote again.
+const changer = seaters.find((p) => p !== ucPlayer);
+await changer.page.locator(".slot.suspect .hit").click();
+await changer.page.waitForSelector(".slot.suspect", { state: "detached" });
+await host.page.waitForSelector(`text=已投 ${castVotes - 1}/8`, { timeout: 8000 });
+await cardOf(changer, ucNick).locator(".hit").click();
+await host.page.waitForSelector(`text=已投 ${castVotes}/8`, { timeout: 8000 });
+assert((await guests[7].page.$$(".slot.votable")).length === 0, "spectators can't vote");
+assert((await host.page.$$(".slot .tally")).length === 0, "no tallies before the reveal");
+await shot(changer, "07-voting");
+console.log("votes cast:", castVotes);
+
 // Reveal
 await host.page.click("text=公布卧底");
 await guests[0].page.waitForSelector("dialog.reveal[open]");
 await guests[0].page.waitForTimeout(1600);
+const revealTxt = await guests[0].page.$eval("dialog.reveal", (d) => d.textContent);
+assert(revealTxt.includes("被揪出来了") && revealTxt.includes(`${castVotes - 1} 票`), "reveal shows the vote verdict");
+assert((await guests[0].page.$$(".slot .tally")).length > 0, "tallies on the board after the reveal");
 await shot(guests[0], "08-reveal");
 await guests[0].page.click("text=知道了");
 await host.page.waitForSelector("text=下一局");

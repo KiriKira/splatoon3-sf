@@ -31,7 +31,7 @@ interface RoomState {
   members: Member[];
   banned: string[];
   settings: Settings;
-  round: (Omit<PublicRound, "reveal"> & { secret: Secret[] | null }) | null;
+  round: (Omit<PublicRound, "reveal" | "ucCount" | "voted" | "votes"> & { secret: Secret[] | null; votes?: Record<string, string[]> }) | null;
   /** History as it was before the current round, so a reroll can replace it */
   prevHistory: History;
   history: History;
@@ -368,6 +368,20 @@ export class Room extends DurableObject<Env> {
         s.prevMapPool = emptyMapPool();
         return;
 
+      case "vote": {
+        if (!r || r.settings.undercover === "none" || !r.drawn || r.phase !== "playing") fail("现在不能投票");
+        const seated = new Set(r!.teams.flat().map((x) => x.member).filter((x): x is string => !!x));
+        if (!seated.has(me.id)) fail("只有本局入座的玩家能投票");
+        const max = r!.secret?.length || 1;
+        const targets = [...new Set((Array.isArray(msg.targets) ? msg.targets : []).map(String))];
+        if (targets.some((id) => id === me.id || !seated.has(id))) fail("只能投本局的其他玩家");
+        if (targets.length > max) fail(`最多投 ${max} 人`);
+        r!.votes ??= {};
+        if (targets.length) r!.votes[me.id] = targets;
+        else delete r!.votes[me.id];
+        return;
+      }
+
       case "reveal":
         hostOnly();
         if (!r?.drawn) fail("卧底还没有指派");
@@ -481,8 +495,15 @@ export class Room extends DurableObject<Env> {
     const r = s.round;
     let round: PublicRound | null = null;
     if (r) {
-      const { secret, ...rest } = r;
-      round = { ...rest, reveal: r.phase === "revealed" ? secret : null };
+      const { secret, votes, ...rest } = r;
+      const revealed = r.phase === "revealed";
+      round = {
+        ...rest,
+        reveal: revealed ? secret : null,
+        ucCount: r.drawn ? (secret?.length ?? 0) : 0,
+        voted: Object.keys(votes ?? {}),
+        votes: revealed ? (votes ?? {}) : null,
+      };
     }
     return {
       code: s.code,
@@ -510,6 +531,7 @@ export class Room extends DurableObject<Env> {
       isHost: this.s!.hostId === m.id,
       undercover: mine ? { task: mine.task } : null,
       spectate: watching ? (live.secret ?? []).map((x) => ({ ...x })) : null,
+      vote: live ? (live.votes?.[m.id] ?? []) : null,
     };
   }
 
