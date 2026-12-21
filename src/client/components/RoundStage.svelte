@@ -11,7 +11,7 @@
 <section class="stage card" aria-label="第 {round.no} 局">
   <div class="banner">
     {#if round.map}
-      <Img class="map" src={img.map(round.map)} alt="" eager />
+      <Img class="map" src={img.mapLarge(round.map)} alt="" eager />
     {:else}
       <div class="map free" aria-hidden="true"><span class="display">自选地图</span></div>
     {/if}

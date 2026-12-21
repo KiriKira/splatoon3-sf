@@ -30,6 +30,8 @@ interface RoomState {
   hostId: string | null;
   members: Member[];
   banned: string[];
+  /** Tokens whose member was taken over by another device (same nickname) */
+  replaced?: string[];
   settings: Settings;
   round: (Omit<PublicRound, "reveal" | "ucCount" | "voted" | "tally" | "votes"> & { secret: Secret[] | null; votes?: Record<string, string[]> }) | null;
   /** History as it was before the current round, so a reroll can replace it */
@@ -95,6 +97,9 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
   }
   return s;
 }
+
+/** Nicknames are compared ignoring case and surrounding spaces. */
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 /** Votes received per member */
 function countVotes(votes: Record<string, string[]> | undefined): Record<string, number> {
@@ -248,6 +253,10 @@ export class Room extends DurableObject<Env> {
         if (ws) this.send(ws, { t: "kicked" });
         fail("你已被房主移出房间");
       }
+      if (s.replaced?.includes(token) && !(msg.t === "hello" && msg.force)) {
+        if (ws) this.send(ws, { t: "replaced" });
+        fail("你的昵称已在另一台设备登录");
+      }
       if (msg.t === "hello") {
         this.hello(token, msg.name, ws);
       } else {
@@ -270,6 +279,22 @@ export class Room extends DurableObject<Env> {
     const s = this.s!;
     const name = cleanName(rawName) || fail("请输入昵称");
     let me = this.memberByToken(token);
+    // Same nickname from another device: take that member over (seat, host role and all),
+    // and send the old device to a "logged in elsewhere" screen.
+    const twin = me ? null : s.members.find((m) => sameName(m.name, name));
+    if (twin) {
+      s.replaced = [...(s.replaced ?? []).filter((t) => t !== token), twin.token].slice(-50);
+      for (const w of this.ctx.getWebSockets()) {
+        const a = w.deserializeAttachment() as Attachment | null;
+        if (a?.memberId === twin.id && w !== ws) {
+          this.send(w, { t: "replaced" });
+          try { w.close(4002, "replaced"); } catch {}
+        }
+      }
+      twin.token = token;
+      me = twin;
+    }
+    if (s.replaced?.includes(token)) s.replaced = s.replaced.filter((t) => t !== token);
     if (!me) {
       if (s.members.length >= MAX_MEMBERS) this.pruneOne() || fail(`房间已满（最多 ${MAX_MEMBERS} 人）`);
       me = { id: randomId(6), token, name, joinedAt: Date.now(), lastSeen: Date.now() };
@@ -304,9 +329,12 @@ export class Room extends DurableObject<Env> {
     const r = s.round;
 
     switch (msg.t) {
-      case "rename":
-        me.name = cleanName(msg.name) || fail("请输入昵称");
+      case "rename": {
+        const name = cleanName(msg.name) || fail("请输入昵称");
+        if (s.members.some((m) => m !== me && sameName(m.name, name))) fail("这个昵称已经有人用了");
+        me.name = name;
         return;
+      }
 
       case "settings": {
         hostOnly();
@@ -450,8 +478,7 @@ export class Room extends DurableObject<Env> {
     // tasks and undercover draw are all forgotten.
     const base = reroll ? s.prevHistory : s.history;
     const poolBase = reroll ? s.prevMapPool : s.mapPool;
-    const online = s.members.filter((m) => this.isOnline(m)).length;
-    const g = generateRound(s.settings, base, online, rng, poolBase, reroll ? (r?.map ?? null) : null);
+    const g = generateRound(s.settings, base, s.members.length, rng, poolBase, reroll ? (r?.map ?? null) : null);
     const no = reroll ? r!.no : (r?.no ?? 0) + 1;
     s.prevHistory = base;
     s.prevMapPool = poolBase;
@@ -544,6 +571,7 @@ export class Room extends DurableObject<Env> {
   }
 
   private stateFor(token: string): ServerMsg {
+    if (this.s!.replaced?.includes(token)) return { t: "replaced" };
     return { t: "state", room: this.publicRoom(), you: this.youFor(token) };
   }
 

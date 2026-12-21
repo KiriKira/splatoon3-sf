@@ -94,7 +94,7 @@
   <section class="group">
     <h2>对战人数</h2>
     <Segmented label="对战人数" options={TEAM_SIZES} value={draft.teamSize} disabled={!editable} onchange={(v) => set({ teamSize: v })} />
-    <p class="desc">{draft.teamSize === 0 ? "按在线人数自动分队，最多 4v4，多出来的人观战。" : "固定人数，多出来的人观战。"}</p>
+    <p class="desc">{draft.teamSize === 0 ? "按房间里的人数自动分队（后台挂着也算），最多 4v4，多出来的人观战。" : "固定人数，多出来的人观战。"}</p>
   </section>
 
 </Sheet>

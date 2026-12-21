@@ -117,7 +117,7 @@ export interface YouInfo {
 }
 
 export type ClientMsg =
-  | { t: "hello"; token: string; name: string }
+  | { t: "hello"; token: string; name: string; force?: boolean }
   | { t: "rename"; name: string }
   | { t: "settings"; settings: Partial<Settings> }
   | { t: "next" }
@@ -142,4 +142,6 @@ export type ServerMsg =
   | { t: "state"; room: PublicRoom; you: YouInfo | null }
   | { t: "ack"; id: number; ok: boolean; err?: string }
   | { t: "kicked" }
+  /** This device's member was taken over by a login with the same nickname elsewhere */
+  | { t: "replaced" }
   | { t: "pong" };

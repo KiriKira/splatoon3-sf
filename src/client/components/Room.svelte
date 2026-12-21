@@ -223,7 +223,21 @@
   );
 </script>
 
-{#if conn.fatal}
+{#if conn.fatal === "replaced"}
+  <main class="center">
+    <div class="card gone">
+      <p class="display big">已在其他设备登录</p>
+      <p class="hint">有人用同一个昵称在另一台设备进了房间 {code}，座位和身份都转到那边了。</p>
+      <button class="btn btn-primary" type="button" disabled={joining} onclick={async () => {
+        joining = true;
+        const r = await conn.reclaim(getName().trim() || joinName);
+        joining = false;
+        if (!r.ok) toast(r.err ?? "没能切回来", "error");
+      }}>在这台设备继续</button>
+      <button class="btn btn-ghost" type="button" onclick={() => go("/")}>回首页</button>
+    </div>
+  </main>
+{:else if conn.fatal}
   <main class="center">
     <div class="card gone">
       <p class="display big">{conn.fatal === "kicked" ? "你已被移出房间" : "房间不存在"}</p>
@@ -263,7 +277,7 @@
           <label for="jn">你的昵称</label>
           <!-- svelte-ignore a11y_autofocus -->
           <input id="jn" class="input" bind:value={joinName} maxlength={NAME_MAX} placeholder="比如：鱿鱼须" autocomplete="nickname" autofocus={!joinName} enterkeyhint="go" />
-          <p class="hint">只在本网页显示，不是游戏内 ID。下次打开链接会直接进入。</p>
+          <p class="hint">只在本网页显示，不是游戏内 ID。下次打开链接会直接进入；和房间里已有的昵称相同会顶替那个人（换设备时用）。</p>
         </div>
         <button class="btn btn-primary btn-lg btn-block" type="submit" disabled={joining} aria-busy={joining}>
           <span class="label">{joining ? "加入中…" : "加入"}</span><Icon name="arrow" />

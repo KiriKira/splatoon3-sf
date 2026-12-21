@@ -64,6 +64,8 @@ export function familyName(fam: string): string {
 export const img = {
   weapon: (id: string) => `/img/weapons/${id}.webp`,
   map: (id: string) => `/img/maps/${id}.webp`,
+  /** 640×360, for the round banner */
+  mapLarge: (id: string) => `/img/maps-l/${id}.webp`,
   mode: (id: ModeId) => `/img/modes/${id}.webp`,
   sub: (id: string) => `/img/subspe/Wsb_${id}.webp`,
   sp: (id: string) => `/img/subspe/Wsp_${id}.webp`,

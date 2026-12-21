@@ -11,7 +11,7 @@
 import type { ClientMsg, PublicRoom, ServerMsg, YouInfo } from "../../shared/types";
 
 export type ConnStatus = "connecting" | "open" | "reconnecting" | "polling" | "offline";
-export type Fatal = "notfound" | "kicked" | null;
+export type Fatal = "notfound" | "kicked" | "replaced" | null;
 
 interface Pending {
   resolve: (r: { ok: boolean; err?: string }) => void;
@@ -87,6 +87,17 @@ export class RoomConn {
     }
   }
 
+  /** After "logged in elsewhere": take the member back on this device and reconnect. */
+  async reclaim(name: string) {
+    this.fatal = null;
+    this.closed = false;
+    this.name = name;
+    const r = await this.post({ t: "hello", token: this.token, name, force: true });
+    if (r.ok) void this.start();
+    else this.fatal = "replaced";
+    return r;
+  }
+
   /** Join (or re-join) with a nickname. */
   join(name: string) {
     this.name = name;
@@ -133,8 +144,8 @@ export class RoomConn {
           this.ws.send(JSON.stringify({ t: "hello", token: this.token, name: this.name, id: ++this.seq }));
         }
       }
-    } else if (m.t === "kicked") {
-      this.fatal = "kicked";
+    } else if (m.t === "kicked" || m.t === "replaced") {
+      this.fatal = m.t;
       this.stop();
     }
   }
