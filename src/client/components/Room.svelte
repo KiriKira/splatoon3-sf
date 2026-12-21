@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, untrack } from "svelte";
-  import { MODE_NAMES, allImageUrls } from "../../shared/data";
+  import { MODE_NAMES, WEAPON_BY_ID, allImageUrls, taskLine, taskView } from "../../shared/data";
   import { MAX_MEMBERS, NAME_MAX, type ClientMsg, type Settings } from "../../shared/types";
   import { RoomConn } from "../lib/conn.svelte";
   import { getName, getToken, setLastRoom, setName } from "../lib/identity";
@@ -15,6 +15,7 @@
   import type SlotCard from "./SlotCard.svelte";
   import TeamBoard from "./TeamBoard.svelte";
   import UndercoverNotice from "./UndercoverNotice.svelte";
+  import IdentityPopup from "./IdentityPopup.svelte";
   import ThemeButton from "./ThemeButton.svelte";
 
   let { code, go }: { code: string; go: (path: string) => void } = $props();
@@ -97,17 +98,42 @@
     lastRoundKey = { no: round.no, rules };
   });
 
-  // ---- buzz the undercover's phone when they are drawn (not on page load)
-  let ucSeen: number | null = null;
-  let primed = false;
+  // ---- right after the draw, tell every seated player whether they are the undercover
+  // (once per draw; remembered per tab so a reload doesn't pop it again).
+  const ID_KEY = "sr.idSeen";
+  const myTeam = $derived(round && myId ? (round.teams.findIndex((t) => t.some((s) => s.member === myId)) as -1 | 0 | 1) : -1);
+  let idPopup = $state(false);
   $effect(() => {
-    if (!round) return;
-    if (you?.undercover && ucSeen !== round.no) {
-      if (primed) navigator.vibrate?.([30, 50, 30]);
-      ucSeen = round.no;
+    if (!round || !hasUndercover) return;
+    const key = `${code}:${round.no}`;
+    // Back to seating (re-roll) → the next draw is a new one.
+    if (!round.drawn) {
+      if (sessionStorage.getItem(ID_KEY) === key) sessionStorage.removeItem(ID_KEY);
+      idPopup = false;
+      return;
     }
-    primed = true;
+    if (round.phase !== "playing" || myTeam < 0 || sessionStorage.getItem(ID_KEY) === key) return;
+    sessionStorage.setItem(ID_KEY, key);
+    idPopup = true;
   });
+  $effect(() => {
+    if (round?.phase !== "playing") idPopup = false;
+  });
+
+  // ---- spectators the host lets peek
+  const peek = $derived(
+    round && you?.spectate
+      ? you.spectate.map((x) => {
+          const slot = round.teams[x.team].find((s) => s.member === x.member);
+          return {
+            ...x,
+            name: room?.members.find((m) => m.id === x.member)?.name ?? "已离开",
+            weapon: slot?.weapon ? (WEAPON_BY_ID.get(slot.weapon)?.name ?? null) : null,
+            task: taskLine(taskView(x.task, round.mode)),
+          };
+        })
+      : null,
+  );
 
   // ---- reveal overlay: show once per round
   // Snapshot the revealed round so the overlay stays correct even if the host moves on.
@@ -238,7 +264,22 @@
         {:else if hasUndercover && round.drawn && round.phase === "playing"}
           {#if you?.undercover}
             <UndercoverNotice task={you.undercover.task} mode={round.mode} />
-          {:else if !mySeat}
+          {:else if mySeat}
+            <p class="clean t{myTeam}"><Icon name="check" size={18} /><span><b>你不是卧底</b>{round.settings.undercover === "each" ? "两边各藏着一个卧底" : "场上藏着一个卧底"}，找出来！</span></p>
+          {:else if peek}
+            <section class="banner peek">
+              <p><b>观战视角</b>房主允许观战的人提前看卧底，别剧透哦。</p>
+              <ul>
+                {#each peek as u (u.member)}
+                  <li class="t{u.team}">
+                    <span class="who-n">{u.name}</span>
+                    <span class="who-s">{u.team === 0 ? "ALPHA" : "BRAVO"}{u.weapon ? ` · ${u.weapon}` : ""}</span>
+                    {#if u.task}<span class="who-t">秘密任务：{u.task}</span>{/if}
+                  </li>
+                {/each}
+              </ul>
+            </section>
+          {:else}
             <p class="banner muted">本局你在观战。卧底已经抽好了，看看你能不能猜出来。</p>
           {/if}
         {/if}
@@ -250,6 +291,7 @@
             {myId}
             pendingSeat={conn.optimisticSeat}
             {isHost}
+            peek={you?.spectate?.map((x) => x.member) ?? []}
             onclaim={claim}
             onclear={(team, slot) => act({ t: "clearSeat", team, slot })}
           />
@@ -326,6 +368,17 @@
     />
   {/if}
 
+  {#if idPopup && round && myTeam >= 0}
+    <IdentityPopup
+      undercover={!!you?.undercover}
+      task={you?.undercover?.task ?? null}
+      mode={round.mode}
+      rule={round.settings.undercover}
+      team={myTeam as 0 | 1}
+      onclose={() => (idPopup = false)}
+    />
+  {/if}
+
   {#if reveal}
     <RevealOverlay round={reveal.round} members={reveal.members} {myId} onclose={() => (reveal = null)} />
   {/if}
@@ -384,6 +437,23 @@
   }
   .banner b { margin-right: 8px; font-family: var(--font-display); font-weight: 400; font-size: 1rem; }
   .banner.muted { color: var(--muted); }
+  .clean {
+    display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; font-size: 0.88rem;
+    background: var(--alpha-soft); border: 1px solid color-mix(in oklab, var(--alpha) 40%, transparent);
+  }
+  .clean.t1 { background: var(--bravo-soft); border-color: color-mix(in oklab, var(--bravo) 40%, transparent); }
+  .clean :global(svg) { flex: none; color: var(--ok); }
+  .clean b { margin-right: 8px; font-family: var(--font-display); font-weight: 400; font-size: 1.05rem; }
+  .peek { border-color: color-mix(in oklab, var(--danger) 45%, transparent); }
+  .peek ul { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+  .peek li {
+    display: grid; grid-template-columns: auto 1fr; align-items: baseline; gap: 2px 10px;
+    padding: 8px 12px; border-radius: 12px; background: var(--alpha-soft);
+  }
+  .peek li.t1 { background: var(--bravo-soft); }
+  .who-n { font-family: var(--font-display); font-size: 1.1rem; color: var(--danger); }
+  .who-s { font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+  .who-t { grid-column: 1 / -1; font-size: 0.82rem; }
   .prog { height: 6px; border-radius: 9px; background: var(--surface-2); overflow: hidden; }
   .prog span { display: block; height: 100%; width: calc(var(--p) * 100%); background: linear-gradient(90deg, var(--alpha), var(--primary), var(--bravo)); border-radius: inherit; transition: width 0.4s var(--ease-out); }
   .btn.small { min-height: 36px; font-size: 0.82rem; justify-self: start; }

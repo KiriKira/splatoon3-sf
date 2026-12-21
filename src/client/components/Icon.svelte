@@ -1,7 +1,7 @@
 <script lang="ts">
   type Name =
     | "users" | "sliders" | "dice" | "link" | "sun" | "moon" | "more" | "crown" | "close"
-    | "check" | "arrow" | "eye" | "wifi-off" | "logout" | "refresh" | "share" | "edit" | "spark";
+    | "check" | "arrow" | "eye" | "wifi-off" | "logout" | "refresh" | "share" | "edit" | "spark" | "eye-off";
   let { name, size = 20 }: { name: Name; size?: number } = $props();
 </script>
 
@@ -47,6 +47,8 @@
     <path d="M5 12h14M13 6l6 6-6 6" />
   {:else if name === "eye"}
     <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" />
+  {:else if name === "eye-off"}
+    <path d="M10.73 5.08a10.74 10.74 0 0 1 11.2 6.57 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-1.44 2.49" /><path d="M14.08 14.16a3 3 0 0 1-4.24-4.24" /><path d="M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.75 10.75 0 0 1 4.45-5.14" /><path d="m2 2 20 20" />
   {:else if name === "wifi-off"}
     <path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2.01-1.52M2 8.82a15 15 0 0 1 4.17-2.65M22 8.82A15 15 0 0 0 11 5.07" />
     <circle cx="12" cy="20" r="0.8" fill="currentColor" />

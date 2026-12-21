@@ -6,6 +6,8 @@ export type ModeRule = "random" | "fixed";
 export type MapRule = "none" | "random" | "norepeat";
 export type TaskRule = "none" | "all" | "undercover";
 export type UndercoverRule = "none" | "one" | "each";
+/** Whether members who aren't playing this round can see who the undercover is */
+export type SpectateRule = "hidden" | "visible";
 /** Players per team; 0 = auto (follows online member count) */
 export type TeamSize = 0 | 1 | 2 | 3 | 4;
 
@@ -16,6 +18,7 @@ export interface Settings {
   map: MapRule;
   task: TaskRule;
   undercover: UndercoverRule;
+  spectate: SpectateRule;
   teamSize: TeamSize;
 }
 
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map: "norepeat",
   task: "none",
   undercover: "none",
+  spectate: "hidden",
   teamSize: 0,
 };
 
@@ -98,6 +102,8 @@ export interface YouInfo {
   isHost: boolean;
   /** Only set while the round is drawn and you are an undercover */
   undercover: { task: TaskRef | null } | null;
+  /** Spectators, when the host allows it: who the undercovers are this round */
+  spectate: { member: string; team: 0 | 1; task: TaskRef | null }[] | null;
 }
 
 export type ClientMsg =

@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { MODE_IDS, MODE_NAMES, img } from "../../shared/data";
   import type { Settings } from "../../shared/types";
-  import { MAP_RULES, MODE_RULES, TASK_RULES, TEAM_SIZES, UNDERCOVER_RULES, WEAPON_RULES } from "../lib/labels";
+  import { MAP_RULES, MODE_RULES, SPECTATE_RULES, TASK_RULES, TEAM_SIZES, UNDERCOVER_RULES, WEAPON_RULES } from "../lib/labels";
   import Segmented from "./Segmented.svelte";
   import Sheet from "./Sheet.svelte";
 
@@ -85,7 +85,9 @@
     <h2>卧底</h2>
     <Segmented label="卧底规则" options={UNDERCOVER_RULES} value={draft.undercover} disabled={!editable} onchange={(v) => set({ undercover: v })} />
     {#if draft.undercover !== "none"}
-      <p class="desc">{desc(UNDERCOVER_RULES, draft.undercover)}。武器确定后大家按游戏里的队伍和武器对号入座，坐满后系统自动抽卧底，只有卧底本人能看到。</p>
+      <p class="desc">{desc(UNDERCOVER_RULES, draft.undercover)}。武器确定后大家按游戏里的队伍和武器对号入座，坐满后系统自动抽卧底并告诉每个人自己是不是卧底。</p>
+      <Segmented label="观战可见" options={SPECTATE_RULES} value={draft.spectate} disabled={!editable} onchange={(v) => set({ spectate: v })} />
+      <p class="desc">{desc(SPECTATE_RULES, draft.spectate)}。改这一项不会重随本局。</p>
     {/if}
   </section>
 

@@ -9,6 +9,7 @@
     myId,
     pendingSeat,
     isHost,
+    peek = [],
     onclaim,
     onclear,
   }: {
@@ -17,13 +18,15 @@
     myId: string | null;
     pendingSeat: { team: 0 | 1; slot: number } | "none" | null;
     isHost: boolean;
+    /** Undercovers a spectator is allowed to see before the reveal */
+    peek?: string[];
     onclaim: (team: 0 | 1, slot: number, card: SlotCard | undefined) => void;
     onclear: (team: 0 | 1, slot: number) => void;
   } = $props();
 
   const nameOf = (id: string | null) => (id ? (members.find((m) => m.id === id)?.name ?? "已离开") : null);
   const seatsLocked = $derived(round.drawn || round.phase === "revealed");
-  const undercovers = $derived(new Set(round.reveal?.map((r) => r.member) ?? []));
+  const undercovers = $derived(new Set([...(round.reveal?.map((r) => r.member) ?? []), ...peek]));
   const cards: Record<string, SlotCard | undefined> = $state({});
 
   function themeLabel(t: TeamTheme) {

@@ -86,6 +86,7 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
   pick("map", ["none", "random", "norepeat"]);
   pick("task", ["none", "all", "undercover"]);
   pick("undercover", ["none", "one", "each"]);
+  pick("spectate", ["hidden", "visible"]);
   pick("teamSize", [0, 1, 2, 3, 4]);
   // "Task: undercover only" needs an undercover; keep the two groups consistent.
   if (s.task === "undercover" && s.undercover === "none") {
@@ -97,7 +98,8 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
 
 /** Does a settings change alter how the current round would be generated? */
 function affectsRound(a: Settings, b: Settings): boolean {
-  const norm = (x: Settings) => ({ ...x, fixedMode: x.mode === "fixed" ? x.fixedMode : null });
+  // Spectator visibility only changes who sees what, not the round itself.
+  const norm = (x: Settings) => ({ ...x, fixedMode: x.mode === "fixed" ? x.fixedMode : null, spectate: null });
   return JSON.stringify(norm(a)) !== JSON.stringify(norm(b));
 }
 
@@ -498,8 +500,17 @@ export class Room extends DurableObject<Env> {
     const m = this.memberByToken(token);
     if (!m) return null;
     const r = this.s!.round;
-    const mine = r?.drawn && r.phase !== "revealed" ? r.secret?.find((x) => x.member === m.id) : null;
-    return { id: m.id, isHost: this.s!.hostId === m.id, undercover: mine ? { task: mine.task } : null };
+    const live = r?.drawn && r.phase !== "revealed" ? r : null;
+    const mine = live?.secret?.find((x) => x.member === m.id) ?? null;
+    // Only members without a seat this round count as spectators.
+    const watching =
+      live && this.s!.settings.spectate === "visible" && !live.teams.some((t) => t.some((x) => x.member === m.id));
+    return {
+      id: m.id,
+      isHost: this.s!.hostId === m.id,
+      undercover: mine ? { task: mine.task } : null,
+      spectate: watching ? (live.secret ?? []).map((x) => ({ ...x })) : null,
+    };
   }
 
   private stateFor(token: string): ServerMsg {

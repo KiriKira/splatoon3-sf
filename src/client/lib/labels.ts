@@ -26,6 +26,10 @@ export const UNDERCOVER_RULES: { v: Settings["undercover"]; label: string; desc:
   { v: "one", label: "全场一个", desc: "所有对战玩家中抽一名卧底" },
   { v: "each", label: "两边各一", desc: "每队各抽一名卧底" },
 ];
+export const SPECTATE_RULES: { v: Settings["spectate"]; label: string; desc: string }[] = [
+  { v: "hidden", label: "观战看不到", desc: "观战的人和大家一样，公布时才知道卧底" },
+  { v: "visible", label: "观战能看到", desc: "本局没入座的人能直接看到卧底是谁（以及秘密任务）" },
+];
 export const TEAM_SIZES: { v: Settings["teamSize"]; label: string }[] = [
   { v: 0, label: "自动" },
   { v: 1, label: "1v1" },
@@ -40,6 +44,7 @@ export function rulesSummary(s: Settings, modeName: (id: Settings["fixedMode"]) 
   out.push(s.map === "none" ? "自选地图" : s.map === "random" ? "地图纯随机" : "地图不重复");
   if (s.task !== "none") out.push(s.task === "all" ? "全员任务" : "卧底任务");
   if (s.undercover !== "none") out.push(s.undercover === "one" ? "卧底×1" : "卧底各1");
+  if (s.undercover !== "none" && s.spectate === "visible") out.push("观战可见卧底");
   if (s.teamSize) out.push(`${s.teamSize}v${s.teamSize}`);
   return out;
 }
