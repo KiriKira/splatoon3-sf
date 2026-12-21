@@ -112,7 +112,7 @@ for (const p of seaters) {
 }
 // All 8 seated → undercover auto-drawn
 await host.page.waitForSelector("text=公布卧底", { timeout: 10000 });
-await guests[7].page.waitForSelector("text=本局你在观战");
+await guests[7].page.waitForSelector(".peek li");
 // Every seated player gets a pop-up: "你是卧底" (with the secret task) or "你不是卧底".
 let ucNames = [];
 for (const p of seaters) {
@@ -141,21 +141,24 @@ await seaters[2].page.waitForSelector(".slot.me");
 await seaters[2].page.waitForTimeout(800);
 assert(!(await seaters[2].page.$("dialog.idp")), "no pop-up again after reload");
 assert(!(await guests[7].page.$("dialog.idp")), "spectator gets no pop-up");
-assert((await guests[7].page.$$(".stamp")).length === 0, "spectator can't see the undercover by default");
-
-// Host lets spectators see the undercover: p8 (spectating) sees it, the round is not re-rolled.
-const weaponsBefore = await host.page.$$eval(".slot .name", (n) => n.map((x) => x.textContent).join("|"));
-await host.page.click(".rules");
-await host.page.click("label:has-text('观战能看到')");
-await host.page.keyboard.press("Escape");
+// Spectators see the undercover by default; players don't.
 await guests[7].page.waitForSelector(".peek li", { timeout: 8000 });
-assert((await guests[7].page.$$(".peek li")).length === 1, "spectator sees one undercover");
+assert((await guests[7].page.$$(".peek li")).length === 1, "spectator sees one undercover by default");
 assert((await guests[7].page.$$(".slot .stamp")).length === 1, "spectator sees the stamp on the slot");
 assert(!(await seaters[1].page.$(".peek")), "players don't get the spectator view");
 assert((await seaters[1].page.$$(".slot .stamp")).length === 0, "players see no stamp");
+await shot(guests[7], "06-spectator-peek");
+
+// Host hides it from spectators: p8 loses the view, the round is not re-rolled.
+const weaponsBefore = await host.page.$$eval(".slot .name", (n) => n.map((x) => x.textContent).join("|"));
+await host.page.click(".rules");
+await host.page.click("label:has-text('观战看不到')");
+await host.page.keyboard.press("Escape");
+await guests[7].page.waitForSelector(".peek", { state: "detached", timeout: 8000 });
+assert((await guests[7].page.$$(".slot .stamp")).length === 0, "spectator can't see the undercover once hidden");
+await guests[7].page.waitForSelector("text=本局你在观战");
 const weaponsAfter = await host.page.$$eval(".slot .name", (n) => n.map((x) => x.textContent).join("|"));
 assert(weaponsAfter === weaponsBefore && (await host.page.$("text=公布卧底")), "spectate toggle doesn't re-roll");
-await shot(guests[7], "06-spectator-peek");
 await shot(host, "07-playing");
 
 // Voting before the reveal: tap a card to vote; only "who has voted" is public until the reveal.

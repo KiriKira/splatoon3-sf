@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   map: "norepeat",
   task: "none",
   undercover: "none",
-  spectate: "hidden",
+  spectate: "visible",
   teamSize: 0,
 };
 
