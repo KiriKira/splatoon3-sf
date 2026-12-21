@@ -24,6 +24,12 @@ const HEARTBEAT_MS = 15_000;
 const DEAD_MS = 40_000;
 const ACK_TIMEOUT_MS = 6_000;
 const POLL_MS = 2_500;
+/** Polling slows down when nothing has changed for a while, and further in the background. */
+const POLL_IDLE_MS = 6_000;
+const POLL_HIDDEN_MS = 15_000;
+const POLL_FAST_WINDOW_MS = 30_000;
+/** After waking up with an open socket, how long to wait for a pong before reconnecting. */
+const PROBE_MS = 3_500;
 
 export class RoomConn {
   status = $state<ConnStatus>("connecting");
@@ -44,6 +50,9 @@ export class RoomConn {
   private heartbeat: ReturnType<typeof setInterval> | null = null;
   private pollTimer: ReturnType<typeof setTimeout> | null = null;
   private lastMsgAt = 0;
+  /** Last time the room changed or we sent something: polling stays fast around it. */
+  private lastActivityAt = 0;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private seq = 0;
   private pending = new Map<number, Pending>();
   private closed = false;
@@ -106,6 +115,7 @@ export class RoomConn {
 
   /** Send an action; resolves with the server's verdict. Never rejects. */
   send(msg: ClientMsg): Promise<{ ok: boolean; err?: string }> {
+    this.lastActivityAt = Date.now();
     if (msg.t === "claim") this.optimisticSeat = { team: msg.team, slot: msg.slot };
     if (msg.t === "unclaim") this.optimisticSeat = "none";
     return new Promise((resolve) => {
@@ -134,6 +144,7 @@ export class RoomConn {
   private apply(m: ServerMsg) {
     if (m.t === "state") {
       if (this.room && m.room.v < this.room.v) return; // stale
+      if (!this.room || m.room.v !== this.room.v) this.lastActivityAt = Date.now();
       this.room = m.room;
       this.you = m.you;
       this.ready = true;
@@ -207,7 +218,7 @@ export class RoomConn {
       if (this.name) ws.send(JSON.stringify({ t: "hello", token: this.token, name: this.name, id: ++this.seq }));
       else void this.fetchState();
       this.heartbeat = setInterval(() => {
-        if (Date.now() - this.lastMsgAt > DEAD_MS) return ws.close(4000, "dead");
+        if (Date.now() - this.lastMsgAt > DEAD_MS) return this.abandon(ws, "dead");
         try { ws.send(PING); } catch {}
       }, HEARTBEAT_MS);
     };
@@ -228,18 +239,26 @@ export class RoomConn {
       this.apply(m);
     };
 
-    ws.onclose = () => {
-      if (this.ws !== ws) return;
-      this.ws = null;
-      if (this.heartbeat) clearInterval(this.heartbeat);
-      // In-flight actions move to HTTP.
-      for (const [id, p] of this.pending) {
-        clearTimeout(p.timer);
-        this.pending.delete(id);
-        this.post(p.msg).then(p.resolve);
-      }
-      if (!this.closed && !this.fatal) this.scheduleReconnect();
-    };
+    ws.onclose = () => this.socketGone(ws);
+  }
+
+  private socketGone(ws: WebSocket) {
+    if (this.ws !== ws) return;
+    this.ws = null;
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    // In-flight actions move to HTTP.
+    for (const [id, p] of this.pending) {
+      clearTimeout(p.timer);
+      this.pending.delete(id);
+      this.post(p.msg).then(p.resolve);
+    }
+    if (!this.closed && !this.fatal) this.scheduleReconnect();
+  }
+
+  /** Give up on a socket that stopped answering, without waiting for a close handshake that may never come. */
+  private abandon(ws: WebSocket, reason: string) {
+    this.socketGone(ws);
+    try { ws.close(4000, reason); } catch {}
   }
 
   private scheduleReconnect() {
@@ -250,7 +269,9 @@ export class RoomConn {
       this.status = "polling";
       this.startPolling();
     } else this.status = "reconnecting";
-    const delay = Math.min(10_000, 400 * 2 ** Math.min(this.attempts, 5)) * (0.75 + Math.random() * 0.5);
+    // While polling keeps the page up to date, socket retries can back off further.
+    const cap = this.status === "polling" ? 30_000 : 10_000;
+    const delay = Math.min(cap, 400 * 2 ** Math.min(this.attempts, 7)) * (0.75 + Math.random() * 0.5);
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       this.connect();
@@ -260,11 +281,24 @@ export class RoomConn {
   /** Something suggests the network is back: retry now instead of waiting out the backoff. */
   private kick(_why: string) {
     if (this.closed) return;
-    void this.fetchState();
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      try { this.ws.send(PING); } catch {}
+    const ws = this.ws;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      // The socket looks open, but after a sleep it may be dead: probe it, and reconnect
+      // (which re-syncs) if nothing comes back. No extra HTTP request when it is alive.
+      const sentAt = Date.now();
+      try { ws.send(PING); } catch {}
+      if (this.probeTimer) clearTimeout(this.probeTimer);
+      this.probeTimer = setTimeout(() => {
+        this.probeTimer = null;
+        if (this.ws === ws && this.lastMsgAt < sentAt) this.abandon(ws, "probe");
+      }, PROBE_MS);
       return;
     }
+    // Re-sync now; in polling mode restart the loop so it doesn't wait out a slow (background) delay.
+    if (this.pollTimer) {
+      this.stopPolling();
+      this.startPolling();
+    } else void this.fetchState();
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.attempts = Math.min(this.attempts, 1);
@@ -276,10 +310,15 @@ export class RoomConn {
     if (this.pollTimer || this.closed) return;
     const tick = async () => {
       await this.fetchState();
-      if (!this.closed && this.status !== "open") this.pollTimer = setTimeout(tick, POLL_MS);
+      if (!this.closed && this.status !== "open") this.pollTimer = setTimeout(tick, this.pollDelay());
       else this.pollTimer = null;
     };
     this.pollTimer = setTimeout(tick, 0);
+  }
+
+  private pollDelay() {
+    if (document.visibilityState === "hidden") return POLL_HIDDEN_MS;
+    return Date.now() - this.lastActivityAt < POLL_FAST_WINDOW_MS ? POLL_MS : POLL_IDLE_MS;
   }
 
   private stopPolling() {
@@ -290,6 +329,7 @@ export class RoomConn {
   private clearTimers() {
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.heartbeat) clearInterval(this.heartbeat);
+    if (this.probeTimer) clearTimeout(this.probeTimer);
     this.stopPolling();
   }
 }

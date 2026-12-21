@@ -258,7 +258,14 @@ export class Room extends DurableObject<Env> {
         fail("你的昵称已在另一台设备登录");
       }
       if (msg.t === "hello") {
-        this.hello(token, msg.name, ws);
+        const change = this.hello(token, msg.name, ws);
+        if (change !== "data") {
+          // A known member re-identifying (reconnect, tab back in front): no storage write.
+          // Tell everyone only if they now show as online; otherwise just this socket.
+          if (change === "presence") this.broadcast();
+          else if (ws) this.send(ws, this.stateFor(token));
+          return { ok: true };
+        }
       } else {
         const me = this.memberByToken(token) ?? fail("请先加入房间");
         me.lastSeen = Date.now();
@@ -275,10 +282,12 @@ export class Room extends DurableObject<Env> {
     }
   }
 
-  private hello(token: string, rawName: string, ws: WebSocket | null) {
+  /** Returns what changed: "data" (needs saving), "presence" (came online), or "none". */
+  private hello(token: string, rawName: string, ws: WebSocket | null): "data" | "presence" | "none" {
     const s = this.s!;
     const name = cleanName(rawName) || fail("请输入昵称");
     let me = this.memberByToken(token);
+    let change: "data" | "presence" | "none" = me ? (this.isOnline(me) ? "none" : "presence") : "data";
     // Same nickname from another device: take that member over (seat, host role and all),
     // and send the old device to a "logged in elsewhere" screen.
     const twin = me ? null : s.members.find((m) => sameName(m.name, name));
@@ -293,6 +302,7 @@ export class Room extends DurableObject<Env> {
       }
       twin.token = token;
       me = twin;
+      change = "data";
     }
     if (s.replaced?.includes(token)) s.replaced = s.replaced.filter((t) => t !== token);
     if (!me) {
@@ -305,9 +315,11 @@ export class Room extends DurableObject<Env> {
         s.pendingHostToken = null;
       }
     }
+    if (me.name !== name) change = "data";
     me.name = name;
     me.lastSeen = Date.now();
     if (ws) ws.serializeAttachment({ token, memberId: me.id, at: Date.now() } satisfies Attachment);
+    return change;
   }
 
   /** Make room for a newcomer by dropping the longest-offline member who isn't seated. */

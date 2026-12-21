@@ -49,8 +49,16 @@ export default {
 
     if (parts[1] === "stats" && parts.length === 2 && req.method === "GET") {
       try {
+        // Edge cache for a minute so homepage visits don't each wake the stats object.
+        const local = ["localhost", "127.0.0.1"].includes(url.hostname);
+        const key = new Request(new URL("/api/stats", req.url).toString());
+        const cache = (caches as unknown as { default: Cache }).default;
+        const hit = local ? null : await cache.match(key);
+        if (hit) return hit;
         const s = await statsStub(env).summary();
-        return Response.json(s, { headers: { "Cache-Control": "public, max-age=60" } });
+        const res = Response.json(s, { headers: { "Cache-Control": "public, max-age=60" } });
+        if (!local) ctx.waitUntil(cache.put(key, res.clone()));
+        return res;
       } catch {
         return json({ error: "unavailable" }, 503);
       }
