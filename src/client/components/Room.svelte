@@ -307,7 +307,7 @@
           {#if canVote}
             <div class="banner vote">
               <p>
-                <b>投票猜卧底</b>点你怀疑的人的卡片{voteMax > 1 ? `，最多投 ${voteMax} 人` : ""}，公布前都可以改。
+                <b>投票猜卧底</b>点你怀疑的人的卡片{voteMax > 1 ? `，最多投 ${voteMax} 人` : ""}，公布前都可以改。票数实时公开，投给谁不公开。
                 {myVote?.length ? "" : "还没投。"}
               </p>
               <div class="prog" style:--p={seated ? votedCount / seated : 0} aria-label="已投票 {votedCount}/{seated}"><span></span></div>

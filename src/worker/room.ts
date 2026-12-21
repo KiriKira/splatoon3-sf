@@ -31,7 +31,7 @@ interface RoomState {
   members: Member[];
   banned: string[];
   settings: Settings;
-  round: (Omit<PublicRound, "reveal" | "ucCount" | "voted" | "votes"> & { secret: Secret[] | null; votes?: Record<string, string[]> }) | null;
+  round: (Omit<PublicRound, "reveal" | "ucCount" | "voted" | "tally" | "votes"> & { secret: Secret[] | null; votes?: Record<string, string[]> }) | null;
   /** History as it was before the current round, so a reroll can replace it */
   prevHistory: History;
   history: History;
@@ -94,6 +94,13 @@ function validSettings(cur: Settings, patch: Partial<Settings>): Settings {
     else s.undercover = "one";
   }
   return s;
+}
+
+/** Votes received per member */
+function countVotes(votes: Record<string, string[]> | undefined): Record<string, number> {
+  const n: Record<string, number> = {};
+  for (const list of Object.values(votes ?? {})) for (const id of list) n[id] = (n[id] ?? 0) + 1;
+  return n;
 }
 
 /** Does a settings change alter how the current round would be generated? */
@@ -502,6 +509,7 @@ export class Room extends DurableObject<Env> {
         reveal: revealed ? secret : null,
         ucCount: r.drawn ? (secret?.length ?? 0) : 0,
         voted: Object.keys(votes ?? {}),
+        tally: countVotes(votes),
         votes: revealed ? (votes ?? {}) : null,
       };
     }

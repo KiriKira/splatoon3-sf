@@ -179,7 +179,8 @@ await host.page.waitForSelector(`text=已投 ${castVotes - 1}/8`, { timeout: 800
 await cardOf(changer, ucNick).locator(".hit").click();
 await host.page.waitForSelector(`text=已投 ${castVotes}/8`, { timeout: 8000 });
 assert((await guests[7].page.$$(".slot.votable")).length === 0, "spectators can't vote");
-assert((await host.page.$$(".slot .tally")).length === 0, "no tallies before the reveal");
+const liveTally = await guests[7].page.locator(".slot", { hasText: ucNick }).locator(".tally").textContent();
+assert(liveTally === `${castVotes - 1} 票`, `live tally before the reveal (${liveTally})`);
 await shot(changer, "07-voting");
 console.log("votes cast:", castVotes);
 

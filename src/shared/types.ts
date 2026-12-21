@@ -74,6 +74,8 @@ export interface PublicRound {
   ucCount: number;
   /** Members who have cast a vote for the undercover (not whom they voted for) */
   voted: string[];
+  /** Votes each member has received so far (public while voting) */
+  tally: Record<string, number>;
   /** Everyone's votes (voter → suspects), filled only after reveal */
   votes: Record<string, string[]> | null;
 }

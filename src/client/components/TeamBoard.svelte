@@ -34,11 +34,7 @@
   const undercovers = $derived(new Set([...(round.reveal?.map((r) => r.member) ?? []), ...peek]));
   const cards: Record<string, SlotCard | undefined> = $state({});
   const voted = $derived(new Set(round.voted));
-  const tally = $derived.by(() => {
-    const n = new Map<string, number>();
-    for (const list of Object.values(round.votes ?? {})) for (const id of list) n.set(id, (n.get(id) ?? 0) + 1);
-    return n;
-  });
+
   const voteState = (id: string | null): "none" | "can" | "mine" =>
     !myVote || !id || id === myId ? "none" : myVote.includes(id) ? "mine" : "can";
 
@@ -89,7 +85,7 @@
             undercover={!!m.id && undercovers.has(m.id)}
             vote={voteState(m.id)}
             hasVoted={!!m.id && round.phase === "playing" && voted.has(m.id)}
-            tally={m.id && round.votes ? (tally.get(m.id) ?? 0) : null}
+            tally={m.id && round.drawn ? (round.tally?.[m.id] ?? 0) : null}
             onvote={() => m.id && onvote(m.id)}
             onclaim={() => onclaim(t, i, cards[`${t}-${i}`])}
             onclear={() => onclear(t, i)}
