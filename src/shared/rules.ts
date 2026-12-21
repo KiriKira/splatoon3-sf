@@ -5,7 +5,8 @@
  * seen, so repeats are possible but rare, and a few hard rules keep rounds sane
  * (never the same mode three times in a row, no team with three chargers, …).
  */
-import { MAPS, MODE_IDS, TASKS, WEAPONS, isExtraTask, type ModeId, type Weapon } from "./data";
+import { MAPS, MODE_IDS, WEAPONS, type ModeId, type Weapon } from "./data";
+import { tasksFor } from "./tasks";
 import type { MapPool, Settings, Slot, TaskRef, TeamTheme } from "./types";
 
 export type Rng = () => number;
@@ -15,7 +16,7 @@ export interface History {
   maps: (string | null)[];
   weapons: string[][]; // one array per round
   themes: string[][]; // e.g. "special:SpBlower", "main:Shooter_Normal"
-  tasks: number[][];
+  tasks: string[][];
   undercovers: string[][];
 }
 
@@ -255,24 +256,31 @@ export function rollWeapons(rule: Settings["weapon"], sizes: [number, number], h
 
 // ---------------------------------------------------------------- tasks
 
-/** Pick `n` distinct tasks avoiding `exclude` and recently used ones. */
-export function rollTasks(n: number, h: History, rng: Rng, exclude: Set<number> = new Set()): TaskRef[] {
+/**
+ * Pick `n` distinct tasks for `mode` (tasks for any mode plus that mode's own),
+ * avoiding `exclude` and recently used ones. Returns nulls if no task is enabled.
+ */
+export function rollTasks(n: number, mode: ModeId, h: History, rng: Rng, exclude: Set<string> = new Set()): (TaskRef | null)[] {
+  const pool = tasksFor(mode);
+  const extra = new Set(pool.filter((t) => t.extra).map((t) => t.id));
+  const ids = pool.map((t) => t.id);
   const used = new Set(exclude);
-  const ids = TASKS.map((_, i) => i);
-  const recency = (i: number) => {
-    const s = sinceNested(h.tasks, i);
+  const recency = (id: string) => {
+    const s = sinceNested(h.tasks, id);
     return s === 1 ? 0.03 : s === 2 ? 0.25 : s === 3 ? 0.6 : 1;
   };
-  const pickOne = (allowExtra: boolean) => {
-    const cands = ids.filter((i) => !used.has(i) && (allowExtra || !isExtraTask(i)));
-    const i = weightedPick(cands, recency, rng) ?? weightedPick(ids.filter((i) => allowExtra || !isExtraTask(i)), () => 1, rng)!;
-    used.add(i);
-    return i;
+  const pickOne = (allowExtra: boolean): string | null => {
+    const ok = (id: string) => allowExtra || !extra.has(id);
+    const id = weightedPick(ids.filter((id) => !used.has(id) && ok(id)), recency, rng) ?? weightedPick(ids.filter(ok), () => 1, rng);
+    if (id) used.add(id);
+    return id ?? null;
   };
-  const out: TaskRef[] = [];
+  const out: (TaskRef | null)[] = [];
   for (let k = 0; k < n; k++) {
-    const i = pickOne(true);
-    out.push(isExtraTask(i) ? [i, pickOne(false), pickOne(false)] : [i]);
+    const id = pickOne(true);
+    if (!id) out.push(null);
+    else if (!extra.has(id)) out.push([id]);
+    else out.push([id, pickOne(false), pickOne(false)].filter((x): x is string => !!x));
   }
   return out;
 }
@@ -318,7 +326,7 @@ export interface HistoryEntry {
   map: string | null;
   weapons: string[];
   themes: string[];
-  tasks: number[];
+  tasks: string[];
 }
 
 export interface GeneratedRound {
@@ -342,7 +350,7 @@ export function generateRound(
   const { map, pool } = pickMap(settings.map, mapPool, rng, avoidMap);
   const sizes = teamSizes(settings.teamSize, online);
   const wr = rollWeapons(settings.weapon, sizes, h, rng);
-  const tasks = settings.task === "all" ? rollTasks(sizes[0] + sizes[1], h, rng) : [];
+  const tasks = settings.task === "all" ? rollTasks(sizes[0] + sizes[1], mode, h, rng) : [];
   let ti = 0;
   const teams = wr.teams.map((ids) =>
     ids.map((weapon): Slot => ({ weapon, task: tasks[ti++] ?? null, member: null })),
@@ -358,7 +366,7 @@ export function generateRound(
       map,
       weapons: wr.teams.flat().filter((x): x is string => !!x),
       themes: wr.themes.filter((t): t is TeamTheme => !!t).map(themeKey),
-      tasks: tasks.flat(),
+      tasks: tasks.flatMap((x) => x ?? []),
     },
   };
 }

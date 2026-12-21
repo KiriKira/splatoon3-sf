@@ -33,8 +33,8 @@ export const MAX_MEMBERS = 10;
 export const MAX_PLAYERS = 8;
 export const NAME_MAX = 12;
 
-/** A task is a list of TASKS indices: normally one, the "extra" task carries two more. */
-export type TaskRef = number[];
+/** A task is a list of task ids (see tasks.ts): normally one, an "extra" task carries two more. */
+export type TaskRef = string[];
 
 export interface Slot {
   /** null when weapon rule is "none" (players bring their own) */

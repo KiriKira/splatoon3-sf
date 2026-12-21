@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SPECIAL_NAMES, SUB_NAMES, WEAPON_BY_ID, img } from "../../shared/data";
+  import { SPECIAL_NAMES, SUB_NAMES, WEAPON_BY_ID, img, type TaskView } from "../../shared/data";
   import Img from "./Img.svelte";
   import Icon from "./Icon.svelte";
 
@@ -19,7 +19,7 @@
   }: {
     team: 0 | 1;
     weaponId: string | null;
-    task: string | null;
+    task: TaskView | null;
     memberName: string | null;
     isMe: boolean;
     pending?: boolean;
@@ -70,7 +70,12 @@
   </div>
 
   {#if task}
-    <p class="task"><span class="tk" aria-hidden="true">任务</span>{task}</p>
+    <p class="task">
+      <span class="tk" aria-hidden="true">任务</span>
+      {#if task.title}<b class="tt">{task.title}</b>{/if}
+      {#if task.stars}<span class="stars" role="img" aria-label="难度 {task.stars} 星">{"★".repeat(task.stars)}<i>{"★".repeat(3 - task.stars)}</i></span>{/if}
+      <span class="tx">{task.text}</span>
+    </p>
   {/if}
 
   <div class="seat">
@@ -141,6 +146,10 @@
     padding: 6px 8px; border-radius: 10px;
     background: var(--surface-2);
   }
+  .tt { font-weight: 750; margin-right: 4px; }
+  .stars { font-size: 0.7rem; letter-spacing: -0.05em; color: var(--tc); vertical-align: 1px; }
+  .stars i { font-style: normal; color: var(--line-strong); }
+  .tx { display: block; margin-top: 2px; color: var(--muted); }
   .tk {
     display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 5px;
     font-size: 0.68rem; font-weight: 750; color: var(--tc-ink); background: var(--tc); vertical-align: 1px;

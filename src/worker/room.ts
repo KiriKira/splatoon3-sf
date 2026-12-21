@@ -1,6 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { hashToken, statsStub } from "./stats";
 import { MAP_BY_ID, MAPS, MODE_IDS, type ModeId } from "../shared/data";
+import { TASK_BY_ID } from "../shared/tasks";
 import {
   drawUndercover, emptyHistory, emptyMapPool, generateRound, pushHistory, pushUndercovers, rollTasks, toggleMap,
   type History, type HistoryEntry,
@@ -117,6 +118,15 @@ export class Room extends DurableObject<Env> {
         });
         this.s.mapPool = known(this.s.mapPool);
         this.s.prevMapPool = known(this.s.prevMapPool);
+        // Tasks used to be numeric indices; anything that isn't a known id is dropped.
+        const ref = (x: unknown): TaskRef | null =>
+          Array.isArray(x) && x.length && x.every((id) => typeof id === "string" && TASK_BY_ID.has(id)) ? (x as TaskRef) : null;
+        for (const h of [this.s.history, this.s.prevHistory]) h.tasks = h.tasks.map((r) => (ref(r) ? r : []));
+        const r = this.s.round;
+        if (r) {
+          for (const slot of r.teams.flat()) slot.task = ref(slot.task);
+          if (r.secret) r.secret = r.secret.map((x) => ({ ...x, task: ref(x.task) }));
+        }
       }
     });
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
@@ -436,7 +446,7 @@ export class Room extends DurableObject<Env> {
     const r = s.round!;
     const picks = drawUndercover(r.settings.undercover, r.teams, s.history, rng);
     const publicTasks = new Set(r.teams.flat().flatMap((x) => x.task ?? []));
-    const tasks = r.settings.task === "undercover" ? rollTasks(picks.length, s.history, rng, publicTasks) : [];
+    const tasks = r.settings.task === "undercover" ? rollTasks(picks.length, r.mode, s.history, rng, publicTasks) : [];
     r.secret = picks.map((p, i) => ({ ...p, task: tasks[i] ?? null }));
     r.drawn = true;
     r.phase = "playing";

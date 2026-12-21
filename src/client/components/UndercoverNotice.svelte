@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { taskRefText, type ModeId } from "../../shared/data";
+  import { taskLine, taskView, type ModeId } from "../../shared/data";
   import type { TaskRef } from "../../shared/types";
 
   /** Shown only on the undercover's own screen. */
   let { task, mode }: { task: TaskRef | null; mode: ModeId } = $props();
-  const text = $derived(taskRefText(task, mode));
+  const text = $derived(taskLine(taskView(task, mode)));
 </script>
 
 <section class="uc" role="alert">

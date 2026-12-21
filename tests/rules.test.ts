@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { MAPS, WEAPON_BY_ID, WEAPONS } from "../src/shared/data";
 import { emptyHistory, emptyMapPool, generateRound, pickMap, pushHistory, toggleMap, type History } from "../src/shared/rules";
 import type { MapPool } from "../src/shared/types";
+import { ALL_TASKS, TASK_BY_ID } from "../src/shared/tasks";
 import { DEFAULT_SETTINGS, type Settings } from "../src/shared/types";
 
 function run(settings: Partial<Settings>, rounds: number, online = 8, pool: MapPool = emptyMapPool()) {
@@ -114,8 +115,21 @@ test("none: placeholders, auto team sizes", () => {
 test("tasks for all: one per slot, all distinct", () => {
   for (const r of run({ task: "all" }, 200)) {
     const all = r.teams.flat().flatMap((s) => s.task!);
+    assert.equal(all.length, 8);
     assert.equal(new Set(all).size, all.length);
+    // Only enabled tasks, and mode-specific ones only in their own mode.
+    for (const id of all) {
+      const t = TASK_BY_ID.get(id)!;
+      assert.ok(t.on, `disabled task ${id}`);
+      assert.ok(t.mode === null || t.mode === r.mode, `${id} (${t.mode}) in ${r.mode}`);
+    }
   }
+});
+
+test("task catalog: ids unique, 32 curated tasks on, legacy off", () => {
+  assert.equal(new Set(ALL_TASKS.map((t) => t.id)).size, ALL_TASKS.length);
+  assert.equal(ALL_TASKS.filter((t) => t.on).length, 32);
+  assert.equal(ALL_TASKS.filter((t) => t.id.startsWith("old-")).length, 96);
 });
 
 test("fixed mode is respected", () => {

@@ -1,4 +1,5 @@
-import { WEAPON_ROWS, SUB_NAMES, SPECIAL_NAMES, MAP_ROWS, TASKS } from "./data.gen";
+import { WEAPON_ROWS, SUB_NAMES, SPECIAL_NAMES, MAP_ROWS } from "./data.gen";
+import { TASK_BY_ID } from "./tasks";
 
 export interface Weapon {
   id: string;
@@ -37,7 +38,7 @@ export interface GameMap { id: string; name: string }
 export const MAPS: GameMap[] = MAP_ROWS.map(([id, name]) => ({ id, name }));
 export const MAP_BY_ID = new Map(MAPS.map((m) => [m.id, m]));
 
-export { SUB_NAMES, SPECIAL_NAMES, TASKS };
+export { SUB_NAMES, SPECIAL_NAMES };
 
 export const CLASS_NAMES: Record<string, string> = {
   Shooter: "射击枪",
@@ -79,15 +80,12 @@ export function allImageUrls(): string[] {
   ];
 }
 
-const EXTRA_PREFIX = "恭喜你踩到狗屎了：";
-export const isExtraTask = (i: number) => TASKS[i]?.startsWith(EXTRA_PREFIX) ?? false;
-
 /**
  * Some tasks list one rule per mode separated by "/" ("塔楼…/区域…/鱼虎…/蛤蜊…").
  * Keep only the rule for the current mode.
  */
-export function taskText(i: number, mode: ModeId | null): string {
-  const t = TASKS[i] ?? "";
+export function taskText(id: string, mode: ModeId | null): string {
+  const t = TASK_BY_ID.get(id)?.text ?? "";
   if (!mode || !t.includes("/")) return t;
   const parts = t.split("/");
   const shorts = Object.values(MODE_SHORT);
@@ -95,9 +93,20 @@ export function taskText(i: number, mode: ModeId | null): string {
   return parts.find((p) => p.startsWith(MODE_SHORT[mode])) ?? t;
 }
 
-/** Render a task reference (main task + optional extra ones) as one line. */
-export function taskRefText(ref: number[] | null | undefined, mode: ModeId | null): string | null {
+export interface TaskView { title: string | null; stars: number | null; text: string }
+
+/** One-line form: "标题：内容" */
+export const taskLine = (v: TaskView | null): string | null => (v ? (v.title ? `${v.title}：${v.text}` : v.text) : null);
+
+/** A task reference (main task + optional extra ones) ready for display. */
+export function taskView(ref: string[] | null | undefined, mode: ModeId | null): TaskView | null {
   if (!ref?.length) return null;
   const [first, ...rest] = ref;
-  return taskText(first, mode) + rest.map((i) => taskText(i, mode)).join("；");
+  const t = TASK_BY_ID.get(first);
+  if (!t) return null;
+  return {
+    title: t.title,
+    stars: t.stars,
+    text: taskText(first, mode) + rest.map((i) => taskText(i, mode)).join("；"),
+  };
 }

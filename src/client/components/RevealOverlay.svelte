@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { WEAPON_BY_ID, img, taskRefText, type ModeId } from "../../shared/data";
+  import { WEAPON_BY_ID, img, taskLine, taskView, type ModeId } from "../../shared/data";
   import type { PublicMember, PublicRound } from "../../shared/types";
   import Ink from "./Ink.svelte";
 
@@ -18,7 +18,7 @@
         ...r,
         name: members.find((m) => m.id === r.member)?.name ?? "已离开",
         weapon: slot?.weapon ? WEAPON_BY_ID.get(slot.weapon) : null,
-        taskText: taskRefText(r.task, round.mode as ModeId),
+        taskText: taskLine(taskView(r.task, round.mode as ModeId)),
       };
     }),
   );

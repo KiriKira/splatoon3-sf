@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SPECIAL_NAMES, SUB_NAMES, familyName, img, taskRefText } from "../../shared/data";
+  import { SPECIAL_NAMES, SUB_NAMES, familyName, img, taskView } from "../../shared/data";
   import type { PublicMember, PublicRound, TeamTheme } from "../../shared/types";
   import SlotCard from "./SlotCard.svelte";
 
@@ -64,7 +64,7 @@
             team={t}
             index={i}
             weaponId={slot.weapon}
-            task={taskRefText(slot.task, round.mode)}
+            task={taskView(slot.task, round.mode)}
             memberName={nameOf(m.id)}
             isMe={!!myId && m.id === myId}
             pending={m.pending}

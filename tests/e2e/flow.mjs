@@ -169,6 +169,15 @@ const bannerSentence = await host.page.$("text=规则改动将在下一局");
 assert(!bannerSentence, "old note removed");
 console.log("rule change re-rolled round 2:", mapBefore, "→", mapAfter);
 
+// Public tasks: every slot shows a curated task (title + text) valid for this round's mode.
+await host.page.click(".rules");
+await host.page.click("[aria-label='任务规则'] label:has-text('所有人')");
+await host.page.keyboard.press("Escape");
+await guests[0].page.waitForFunction(() => document.querySelectorAll(".slot .task .tt").length === 8, null, { timeout: 8000 });
+const taskTitles = await guests[0].page.$$eval(".slot .task .tt", (n) => n.map((x) => x.textContent));
+console.log("public tasks:", taskTitles.join(" / "));
+await shot(guests[0], "12-tasks");
+
 // Network drop for one guest: go offline, host rerolls, come back → state catches up
 const g = guests[1];
 await g.ctx.setOffline(true);
